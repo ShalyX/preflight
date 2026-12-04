@@ -125,9 +125,9 @@ This is still one product, not a platform: one market type, one resolution rule,
 
 ## Technical spike result
 
-The local app can import `@pm-amm/sdk` and query the live devnet program. The read-only smoke test confirmed the program account is executable and returned 6,467 market accounts; none were active at test time, so our app will need to create and seed its own short-lived demo market rather than depend on a pre-existing active market. The SDK completed the read successfully with a non-fatal native `bigint` fallback warning.
+The local app can import `@pm-amm/sdk` and query the live devnet program. The read-only smoke test confirmed the program account is executable and returned 6,803 market accounts; none were active at test time, so our app will need to create and seed its own short-lived demo market rather than depend on a pre-existing active market. The SDK completed the read successfully with a non-fatal native `bigint` fallback warning.
 
-The next technical test is a devnet-only create → quote → swap cycle using a disposable builder wallet and the official faucet. We will not use a mainnet key or real funds.
+The canonical create → quote → swap script reached disposable-wallet creation and the mUSDC faucet, but the devnet RPC airdrop is closed and the official Solana faucet stopped at a Cloudflare CAPTCHA. No trade transaction was executed. This blocks only the final on-chain smoke test; the read path, SDK import, and frontend build are verified. The wallet is devnet-only and stored outside the repository.
 
 
 ## Sources
