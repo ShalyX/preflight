@@ -127,7 +127,9 @@ This is still one product, not a platform: one market type, one resolution rule,
 
 The local app can import `@pm-amm/sdk` and query the live devnet program. The read-only smoke test confirmed the program account is executable and returned 6,803 market accounts; none were active at test time, so our app will need to create and seed its own short-lived demo market rather than depend on a pre-existing active market. The SDK completed the read successfully with a non-fatal native `bigint` fallback warning.
 
-The canonical create → quote → swap script reached disposable-wallet creation and the mUSDC faucet, but the devnet RPC airdrop is closed and the official Solana faucet stopped at a Cloudflare CAPTCHA. No trade transaction was executed. This blocks only the final on-chain smoke test; the read path, SDK import, and frontend build are verified. The wallet is devnet-only and stored outside the repository.
+The canonical create → quote → swap script completed on devnet with the disposable wallet. The wallet had 5 SOL and 2,000 mUSDC after the faucet step. It created market PDA `HHboTRu8mdoJJLWqoB7Ztna6sUV9y2YX4fgvnYuc1jPq`, read the initial YES price at 50.00%, bought 9.512016 YES for 5 mUSDC, and read the post-trade YES price at 53.03%. The reference market is `https://pm-amm-devnet.vercel.app/market/85405994107845`. The non-fatal native `bigint` fallback warning remains.
+
+The on-chain vertical slice is now verified: create market → read exact state → execute swap with a slippage bound → read the resulting token balance and price. The wallet is devnet-only and stored outside the repository.
 
 
 ## Sources
