@@ -85,6 +85,51 @@ A fresh user can connect a wallet, choose a market, answer "What will I pay?", "
 
 Before coding the product, verify the PREDICT pm-AMM documentation, devnet access, SDK/API path, transaction flow, and whether a market can be created or traded within the remaining hackathon time.
 
+## Protocol feasibility findings
+
+The PREDICT pm-AMM is unusually accessible for a solo build:
+
+- It provides a TypeScript SDK, so we do not need to write Rust for the first app.[10][11]
+- The devnet kit provides a program ID, mock USDC mint, faucet, reference app, and a five-minute quickstart that creates a market and buys YES.[10]
+- The SDK includes exact quote helpers, but its documentation warns that quotes must account for accrued liquidity and fees; hand-rolled quotes can over-promise and cause failed swaps.[10]
+- The kit includes a burner-wallet path that lets judges open the app and trade without installing or switching a wallet, which is important for a usable submission.[10]
+- Market resolution is manual: the market creator is the authority and resolves the market after its end time. The docs explicitly identify oracle adapters and dispute windows as possible projects.[10]
+- The hackathon bounty expects a working app anyone can open and use, with the pm-AMM central to the product rather than mocked or incidental.[10]
+
+These findings change the opportunity ranking. A polished wrapper with a real quote and trade is feasible, but a product that improves trustworthy resolution may have a sharper reason to exist.
+
+## Revised opportunity ranking
+
+### A. Preflight — know the trade before signing
+
+Best for a fast, reliable MVP. Use the SDK's exact quote helper, show executable buy/sell values, price impact, fees, payout, position, and resolution rules, then let the user trade through a burner wallet.
+
+### B. Resolve — make markets trustworthy
+
+Best product story if scoped tightly. Create markets tied to a verifiable crypto price condition, show the resolution rule and evidence, and use a keeper/oracle adapter to resolve after the market closes. The hard part is reliable on-chain resolution, so the first version should support one price-feed market type only.
+
+### C. MarketLens — find markets worth trading
+
+Useful supporting surface, but weaker as a standalone submission unless it leads directly into a real trade and has a clear discovery advantage.
+
+## Revised recommendation
+
+Do one more technical spike before choosing. Build the smallest PREDICT flow on devnet: fetch a market, calculate an exact quote with the official helper, and execute one swap using a burner wallet. If that works quickly, combine **Preflight** with a narrow **Resolve** feature: a beautiful market screen that explains the trade and guarantees how one crypto-price market will settle.
+
+That gives us a stronger product sentence:
+
+> For fast prediction markets, Preflight makes the trade understandable and the settlement verifiable before anyone signs.
+
+This is still one product, not a platform: one market type, one resolution rule, one trade flow.
+
+
+## Technical spike result
+
+The local app can import `@pm-amm/sdk` and query the live devnet program. The read-only smoke test confirmed the program account is executable and returned 6,467 market accounts; none were active at test time, so our app will need to create and seed its own short-lived demo market rather than depend on a pre-existing active market. The SDK completed the read successfully with a non-fatal native `bigint` fallback warning.
+
+The next technical test is a devnet-only create → quote → swap cycle using a disposable builder wallet and the official faucet. We will not use a mainnet key or real funds.
+
+
 ## Sources
 
 [1] https://hackathons.solana.com/hackathons/perps-and-prediction-markets
@@ -92,4 +137,6 @@ Before coding the product, verify the PREDICT pm-AMM documentation, devnet acces
 [6] https://www.reddit.com/r/PredictionMarkets/comments/1v2ydqx/im_frustrated_ive_tried_prediction_markets_for/
 [7] https://stacker.news/items/968067
 [8] https://vendry.io/case-study/how-we-designed-corvane-a-crypto-trading-terminal-for-perpetual-futures-200070
+[10] https://predict-pm-amm.dev/hackathon.md
+[11] https://predict-pm-amm.dev/
 
