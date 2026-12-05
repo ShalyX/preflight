@@ -118,7 +118,7 @@ async function main() {
 
   // Markets need a duration of at least 300 s (enforced on-chain).
   const { marketId, marketPda } = await client.send.createMarket({
-    name: `Quickstart ${new Date().toISOString().slice(0, 16)}`, // name: 1..64 bytes
+    name: `Preflight SOL/USD ≥ $200 ${new Date().toISOString().slice(0, 16)}`, // name: 1..64 bytes
     durationSecs: 3600,
     initialPriceBps: 5000, // 50% YES
     depositUsdc: 50, // human units

@@ -56,4 +56,6 @@ A fresh user can understand the featured market in 30 seconds, change the side a
 - Polished interactive UI shell: implemented.
 - Market switching, side selection, amount calculation, wallet preview state, positions empty state, and review modal: implemented.
 - PREDICT pm-AMM devnet create → quote → swap: verified separately in the canonical smoke test.
-- Browser wallet adapter and live market data wiring: next build step.
+- Browser wallet adapter: connected through the Phantom wallet modal.
+- Live pm-AMM market read: connected to devnet; the demo market's on-chain probability is shown when available.
+- Live wallet transaction path: implemented with SDK quote recomputation, 2% fee treatment, a 1% minimum-output buffer, and transaction-link feedback; requires a connected Phantom wallet and an active funded devnet market to execute.
