@@ -1,0 +1,11 @@
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/live-hero.png'
+duration 3
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/live-active-market.png'
+duration 4
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/live-quote.png'
+duration 4
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/live-review-active.png'
+duration 4
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/devnet-transaction-proof.png'
+duration 5
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/devnet-transaction-proof.png'

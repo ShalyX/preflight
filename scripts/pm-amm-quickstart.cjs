@@ -136,7 +136,7 @@ async function main() {
   const amountIn = 5_000_000;
   const { output } = estimateSwapOutput(before.x, before.y, before.lEff, amountIn * 0.98, "yes");
   const minOut = Math.floor(output * 0.99);
-  await client.send.swap(market, "usdcToYes", amountIn, minOut);
+  const swapSignature = await client.send.swap(market, "usdcToYes", amountIn, minOut);
 
   await sleep(1000);
   m = await client.fetchMarket(market);
@@ -146,6 +146,7 @@ async function main() {
   console.log(
     `bought  ${yes.value.uiAmountString} YES for 5 mUSDC → YES now ${(marketState(m).price * 100).toFixed(2)}%`,
   );
+  console.log(`swap   https://explorer.solana.com/tx/${swapSignature}?cluster=devnet`);
   console.log(
     `\nopen it: ${APP}/market/${marketId}   (the app routes by numeric marketId, not the PDA)`,
   );

@@ -72,6 +72,7 @@ No mainnet wallet, mainnet transaction, seed phrase, private key, or real funds 
 ## Submission material
 
 - [Architecture](docs/architecture.md)
+- [Fresh devnet demo record](docs/devnet-demo-record.md)
 - [Timed demo script](docs/demo-script.md)
 - [Judge walkthrough](docs/judge-walkthrough.md)
 - [Submission checklist](docs/submission-checklist.md)
@@ -92,7 +93,7 @@ Implemented and verified:
 - transaction-link feedback
 - focused market-verification tests
 
-Known demo-environment limitation: the stored smoke-test market is expired, and the public RPC faucet may refuse new SOL airdrops. This is an environment limitation, not a reason to display stale market data as live.
+Current demo fixture: `GNj3RZLkFSZZdX4uxCoFHie3ScQEpqQ8yerWM1fcPVZB`, active for one hour from its creation, with the verified swap recorded in [the devnet demo record](docs/devnet-demo-record.md). Recreate it immediately before uploading if the window expires. The public RPC faucet may still refuse new SOL airdrops, so the funded disposable WSL wallet is kept outside the repository.
 
 ## Attribution
 

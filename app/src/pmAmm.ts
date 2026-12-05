@@ -6,7 +6,7 @@ import { PublicKey, type Connection } from '@solana/web3.js'
 export const RPC_URL = 'https://api.devnet.solana.com'
 export const PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y')
 export const USDC_MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
-export const DEMO_MARKET_PDA = new PublicKey('HHboTRu8mdoJJLWqoB7Ztna6sUV9y2YX4fgvnYuc1jPq')
+export const DEMO_MARKET_PDA = new PublicKey('GNj3RZLkFSZZdX4uxCoFHie3ScQEpqQ8yerWM1fcPVZB')
 
 export type AdapterWallet = {
   publicKey: PublicKey

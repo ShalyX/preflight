@@ -47,6 +47,8 @@ With a fresh active fixture and funded disposable devnet wallet:
 
 Show the transaction link and updated probability.
 
+The current verified fixture and finalized swap are recorded in `docs/devnet-demo-record.md`. The live reel in `artifacts/video/preflight-live-demo.mp4` shows the active market, quote, review gate, and Explorer proof. It does not simulate Phantom approval; the browser-only approval step remains a final capture task in a profile with a connected wallet.
+
 If no active fixture is available, skip this segment and show the recorded proof instead:
 
 - 5 mUSDC spent

@@ -37,14 +37,15 @@
 - [x] Local screenshots in `artifacts/screenshots/`
 - [x] Architecture visual in `artifacts/preflight-architecture.html`
 - [x] Storyboard video in `artifacts/video/`
+- [x] Fresh active fixture and verified swap record in `docs/devnet-demo-record.md`
 - [x] Timed demo script in `docs/demo-script.md`
 - [x] Judge walkthrough in `docs/judge-walkthrough.md`
 
 ## Before final upload
 
-- [ ] Create a fresh active devnet market immediately before recording.
-- [ ] Fund a disposable devnet wallet; do not use mainnet funds.
-- [ ] Run one fresh browser wallet swap and save the explorer URL.
-- [ ] Replace the storyboard video with a live interaction recording if recording tooling is available.
+- [x] Create a fresh active devnet market immediately before recording.
+- [x] Fund a disposable devnet wallet; do not use mainnet funds.
+- [ ] Run one fresh browser wallet swap and save the explorer URL. The CLI-backed swap is verified; browser wallet approval remains the final recording step.
+- [ ] Replace the storyboard video with a live interaction recording.
 - [ ] Confirm the submission form, repository URL, demo URL, and video URL.
 - [ ] Re-run the four validation commands from the README.
