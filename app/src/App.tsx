@@ -48,6 +48,15 @@ function App() {
   const { publicKey, connected, signTransaction, signAllTransactions, disconnect } = useWallet()
   const { setVisible } = useWalletModal()
 
+  const applyLiveMarket = (account: any) => {
+    setLiveMarketAccount(account)
+    setLiveMarketName(marketName(account))
+    setLiveProbability(marketProbability(account))
+    setLiveMarketEndTs(account.endTs.toNumber())
+    setLiveMarketResolved(Boolean(account.resolved))
+    setLiveStatus('connected')
+  }
+
   useEffect(() => {
     let cancelled = false
     const client = createPmAmmClient(connection)
@@ -61,12 +70,7 @@ function App() {
         setLiveStatus('fallback')
         return
       }
-      setLiveMarketAccount(account)
-      setLiveMarketName(marketName(account))
-      setLiveProbability(marketProbability(account))
-      setLiveMarketEndTs(account.endTs.toNumber())
-      setLiveMarketResolved(Boolean(account.resolved))
-      setLiveStatus('connected')
+      applyLiveMarket(account)
     }).catch(() => {
       if (!cancelled) setLiveStatus('fallback')
     })
@@ -118,6 +122,12 @@ function App() {
       const quote = swapQuote(account, numericAmount, side)
       setTxMessage('Waiting for wallet approval…')
       const signature = await client.send.swap(DEMO_MARKET_PDA, side === 'yes' ? 'usdcToYes' : 'usdcToNo', quote.amountInMicro, quote.minOutputMicro)
+      try {
+        const refreshedAccount = await client.fetchMarket(DEMO_MARKET_PDA)
+        if (refreshedAccount && isVerifiedPreflightMarket(refreshedAccount)) applyLiveMarket(refreshedAccount)
+      } catch {
+        // A confirmed trade remains successful even if the follow-up read is delayed.
+      }
       setTxState('success')
       setTxMessage(signature)
     } catch (error) {
