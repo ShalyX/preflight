@@ -1,0 +1,7 @@
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/hero.png'
+duration 4
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/live-market-board.png'
+duration 4
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/review-modal-closed-market.png'
+duration 4
+file 'C:/Users/USER/Documents/Caraxes-Labs/solana-perps-prediction-hackathon/artifacts/screenshots/review-modal-closed-market.png'
