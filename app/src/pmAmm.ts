@@ -6,7 +6,19 @@ import { PublicKey, type Connection } from '@solana/web3.js'
 export const RPC_URL = 'https://api.devnet.solana.com'
 export const PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y')
 export const USDC_MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
-export const DEMO_MARKET_PDA = new PublicKey('GNj3RZLkFSZZdX4uxCoFHie3ScQEpqQ8yerWM1fcPVZB')
+export const DEMO_MARKET_PDA = new PublicKey('GRe16PTzXSzFU8nWX3k1CJgR59H6frjTwwrTsBqk7tM7')
+
+export function selectedMarketAddress(query: string): PublicKey | null {
+  const [value, ...duplicates] = new URLSearchParams(query).getAll('market')
+  if (value === undefined) return DEMO_MARKET_PDA
+  if (duplicates.length || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value)) return null
+  try {
+    const address = new PublicKey(value)
+    return address.toBase58() === value ? address : null
+  } catch {
+    return null
+  }
+}
 
 export type AdapterWallet = {
   publicKey: PublicKey
@@ -38,7 +50,7 @@ export function marketName(account: any): string {
 }
 
 export function isVerifiedPreflightMarket(account: any): boolean {
-  return /^Preflight SOL\/USD ≥ \$200(?:\s|$)/.test(marketName(account)) && Boolean(account.collateralMint?.equals?.(USDC_MINT))
+  return /^Preflight SOL\/USD ≥ \$200(?: \d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/.test(marketName(account)) && Boolean(account.collateralMint?.equals?.(USDC_MINT))
 }
 
 export function swapQuote(account: any, amountUsdc: number, side: 'yes' | 'no') {

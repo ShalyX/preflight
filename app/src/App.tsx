@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useConnection, useWallet } from '@solana/wallet-adapter-react'
 import { useWalletModal } from '@solana/wallet-adapter-react-ui'
-import { createPmAmmClient, DEMO_MARKET_PDA, isVerifiedPreflightMarket, marketName, marketProbability, swapQuote, USDC_MINT } from './pmAmm'
+import { createPmAmmClient, isVerifiedPreflightMarket, marketName, marketProbability, selectedMarketAddress, swapQuote, USDC_MINT } from './pmAmm'
 import './App.css'
 
 type Market = {
@@ -29,6 +29,7 @@ function ArrowUpRight() {
 }
 
 function App() {
+  const [marketAddress] = useState(() => selectedMarketAddress(window.location.search))
   const [activeMarketId, setActiveMarketId] = useState(markets[0].id)
   const [side, setSide] = useState<'yes' | 'no'>('yes')
   const [amount, setAmount] = useState('5')
@@ -58,9 +59,10 @@ function App() {
   }
 
   useEffect(() => {
+    if (!marketAddress) return
     let cancelled = false
     const client = createPmAmmClient(connection)
-    client.fetchMarket(DEMO_MARKET_PDA).then((account) => {
+    client.fetchMarket(marketAddress).then((account) => {
       if (cancelled) return
       if (!account) {
         setLiveStatus('fallback')
@@ -75,7 +77,7 @@ function App() {
       if (!cancelled) setLiveStatus('fallback')
     })
     return () => { cancelled = true }
-  }, [connection])
+  }, [connection, marketAddress])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 15_000)
@@ -85,22 +87,23 @@ function App() {
   const market = markets.find((item) => item.id === activeMarketId) ?? markets[0]
   const isLiveMarket = activeMarketId === markets[0].id && liveStatus === 'connected'
   const marketActive = isLiveMarket && Boolean(liveMarketEndTs && liveMarketEndTs > now) && !liveMarketResolved
-  const liveTermsVerified = isLiveMarket && Boolean(liveMarketAccount && isVerifiedPreflightMarket(liveMarketAccount))
+  const liveMarketMatches = isLiveMarket && Boolean(liveMarketAccount && isVerifiedPreflightMarket(liveMarketAccount))
+  const resolutionAuthority = isLiveMarket ? liveMarketAccount?.authority?.toBase58() : undefined
   const displayedProbability = isLiveMarket ? liveProbability ?? market.probability : market.probability
   const numericAmount = Number(amount) || 0
   const selectedProbability = side === 'yes' ? displayedProbability : 100 - displayedProbability
   const netAmount = numericAmount * 0.98
   const marketList = useMemo(() => markets.filter((item) => item.id !== activeMarketId), [activeMarketId])
   const amountValid = numericAmount >= 0.01 && numericAmount <= 1000
-  const canSign = Boolean(connected && publicKey && signTransaction && signAllTransactions && marketActive && liveTermsVerified && amountValid)
+  const canSign = Boolean(connected && publicKey && signTransaction && signAllTransactions && marketAddress && marketActive && liveMarketMatches && resolutionAuthority && amountValid)
   const previewQuote = isLiveMarket && liveMarketAccount && amountValid ? swapQuote(liveMarketAccount, numericAmount, side) : null
   const estimatedShares = amountValid ? (previewQuote ? (previewQuote.output / 1_000_000).toFixed(2) : (netAmount / (selectedProbability / 100)).toFixed(2)) : '—'
   const potentialPayout = amountValid ? Number(estimatedShares).toFixed(2) : '—'
   const displayTitle = isLiveMarket ? liveMarketName ?? 'Live pm-AMM market' : market.title
   const displaySubtitle = isLiveMarket ? 'Live account read from the PREDICT pm-AMM on Solana devnet.' : market.subtitle
   const displayClose = isLiveMarket && liveMarketEndTs ? new Date(liveMarketEndTs * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : market.closes
-  const displayResolutionRule = isLiveMarket ? (liveTermsVerified ? 'YES if SOL/USD ≥ $200 at close' : 'Resolution metadata is not verified for this account') : market.resolutionRule
-  const displayResolutionFeed = isLiveMarket ? 'Authority-resolved pm-AMM account · oracle not shown' : market.resolution
+  const displayResolutionRule = isLiveMarket ? (liveMarketMatches ? 'YES if SOL/USD ≥ $200 at close (stated rule)' : 'Market name does not match this Preflight flow') : market.resolutionRule
+  const displayResolutionFeed = isLiveMarket ? 'Manual resolution · no oracle enforcement' : market.resolution
   const tradeLocked = txState === 'pending'
   const resetTxState = () => {
     if (inFlightRef.current) return
@@ -109,21 +112,21 @@ function App() {
   }
   const handleWalletClick = () => { resetTxState(); if (connected) void disconnect(); else setVisible(true) }
   const executeTrade = async () => {
-    if (inFlightRef.current || !publicKey || !signTransaction || !signAllTransactions || !amountValid || !marketActive || !isLiveMarket || !liveTermsVerified) return
+    if (inFlightRef.current || !canSign || !marketAddress || !publicKey || !signTransaction || !signAllTransactions) return
     inFlightRef.current = true
     setTxState('pending')
     setTxMessage('Refreshing the devnet market quote…')
     try {
       const client = createPmAmmClient(connection, { publicKey, signTransaction, signAllTransactions })
-      const account = await client.fetchMarket(DEMO_MARKET_PDA)
+      const account = await client.fetchMarket(marketAddress)
       if (!account) throw new Error('The devnet market is no longer available.')
-      if (!isVerifiedPreflightMarket(account)) throw new Error('The fetched market terms do not match this Preflight flow.')
+      if (!isVerifiedPreflightMarket(account) || !account.authority.equals(liveMarketAccount.authority)) throw new Error('The market name, collateral, or authority no longer matches this review. Reload before signing.')
       if (account.resolved || account.endTs.toNumber() <= Math.floor(Date.now() / 1000)) throw new Error('This devnet market is closed. Refresh and choose an active market.')
       const quote = swapQuote(account, numericAmount, side)
       setTxMessage('Waiting for wallet approval…')
-      const signature = await client.send.swap(DEMO_MARKET_PDA, side === 'yes' ? 'usdcToYes' : 'usdcToNo', quote.amountInMicro, quote.minOutputMicro)
+      const signature = await client.send.swap(marketAddress, side === 'yes' ? 'usdcToYes' : 'usdcToNo', quote.amountInMicro, quote.minOutputMicro)
       try {
-        const refreshedAccount = await client.fetchMarket(DEMO_MARKET_PDA)
+        const refreshedAccount = await client.fetchMarket(marketAddress)
         if (refreshedAccount && isVerifiedPreflightMarket(refreshedAccount)) applyLiveMarket(refreshedAccount)
       } catch {
         // A confirmed trade remains successful even if the follow-up read is delayed.
@@ -147,7 +150,7 @@ function App() {
           <button className={activeTab === 'positions' ? 'nav-link active' : 'nav-link'} onClick={() => setActiveTab('positions')}>My positions</button>
           <button className="nav-link" onClick={() => { setActiveTab('markets'); setTimeout(() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' }), 0) }}>How it works</button>
         </nav>
-        <div className="topbar-actions"><span className="network-chip"><span className="status-dot" />Devnet · {liveStatus === 'connected' ? 'RPC live' : 'preview'}</span><button className="wallet-button" onClick={handleWalletClick}><span className="wallet-orb" />{connected ? `${publicKey?.toBase58().slice(0, 4)}…${publicKey?.toBase58().slice(-4)}` : 'Connect wallet'}</button></div>
+        <div className="topbar-actions"><span className="network-chip"><span className="status-dot" />Devnet · {liveStatus === 'connected' ? 'RPC live' : 'preview'}</span><button className="wallet-button" title={publicKey?.toBase58()} onClick={handleWalletClick}><span className="wallet-orb" />{connected ? `${publicKey?.toBase58().slice(0, 4)}…${publicKey?.toBase58().slice(-4)}` : 'Connect wallet'}</button></div>
       </header>
 
       <main id="top" className="page-content">
@@ -155,7 +158,7 @@ function App() {
           <div><p className="kicker"><span className="live-line" />TRADE CLARITY · DEVNET PREVIEW</p><h1>Know the trade<br /><em>before</em> you sign.</h1><p className="intro-copy">Preflight turns prediction-market uncertainty into a clear decision: indicative price, estimated payout, resolution rule, and risk — in one view.</p></div>
           <div className="intro-proof"><div className="proof-line"><span>01</span><strong>Fee-aware estimates</strong><small>Preview math includes the protocol fee</small></div><div className="proof-line"><span>02</span><strong>Clear resolution</strong><small>Know what decides the outcome</small></div><div className="proof-line"><span>03</span><strong>Solana native</strong><small>Fast, low-cost settlement</small></div></div>
         </section>
-        <div className="demo-banner"><span className="status-dot" />{liveStatus === 'connected' ? `RPC LIVE · Reading ${liveMarketName ?? 'pm-AMM market'} from devnet. Wallet signing remains opt-in.` : 'DEMO DATA · This market read is unavailable or unverified. The wallet adapter is connected, but signing is disabled until a verified live market is available.'}</div>
+        <div className="demo-banner"><span className="status-dot" />{liveStatus === 'connected' ? `RPC LIVE · Reading ${liveMarketName ?? 'pm-AMM market'} from devnet. Wallet signing remains opt-in.` : !marketAddress ? 'Invalid market address. Open one canonical devnet PDA with ?market=…' : liveStatus === 'loading' ? 'Reading the devnet market…' : 'DEMO DATA · The selected market could not be loaded. Signing is disabled.'}</div>
 
         {activeTab === 'positions' ? (
           <section className="positions-view panel-surface"><div className="section-heading"><div><p className="section-kicker">PORTFOLIO PREVIEW</p><h2>Your positions</h2></div><span className="muted-label">{connected ? 'Wallet connected' : 'Preview state'}</span></div><div className="empty-position"><div className="empty-glyph">{connected ? '◎' : '⌁'}</div><h3>{connected ? 'No positions for this wallet yet' : 'Your portfolio is private by default'}</h3><p>{connected ? 'Live wallet positions appear here after the signing integration is connected.' : 'Connect your wallet to inspect cost basis, current value, and the price you can actually exit at.'}</p><button className="button primary" onClick={() => connected ? setActiveTab('markets') : setVisible(true)}>{connected ? 'Explore markets' : 'Connect wallet'} <ArrowUpRight /></button></div></section>
@@ -163,11 +166,22 @@ function App() {
           <>
             <section className="workspace-grid">
               <div className="market-column"><div className="section-heading"><div><p className="section-kicker">MARKET BOARD</p><h2>Trade what you can explain.</h2></div><span className="muted-label">{markets.length} demo markets</span></div><div className="market-list">
-                <button className={`featured-market accent-${market.accent}`} onClick={() => document.querySelector('.trade-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><div className="market-card-top"><span className="market-eyebrow">{market.eyebrow}</span><span className="live-badge"><span className="status-dot" />{isLiveMarket ? 'RPC market' : 'Demo market'}</span></div><div className="featured-main"><div><h3>{displayTitle}</h3><p>{displaySubtitle}</p></div><div className="probability"><span>YES</span><strong>{displayedProbability.toFixed(1)}%</strong><div className="probability-track"><span style={{ width: `${displayedProbability}%` }} /></div></div></div><div className="featured-footer"><span>{isLiveMarket ? 'On-chain close' : 'Demo close'} <strong>{displayClose}</strong></span><span>{isLiveMarket ? 'RPC state' : 'Liquidity'} <strong>{isLiveMarket ? (marketActive ? 'Active' : 'Closed') : market.liquidity}</strong></span><span>{isLiveMarket ? 'Market' : 'Volume'} <strong>{isLiveMarket ? (liveMarketName ?? 'pm-AMM') : market.volume}</strong></span><span className="open-link">Inspect trade <ArrowUpRight /></span></div></button>
+                <button className={`featured-market accent-${market.accent}`} onClick={() => document.querySelector('.trade-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><div className="market-card-top"><span className="market-eyebrow">{isLiveMarket ? 'SOL / USD · DEVNET' : market.eyebrow}</span><span className="live-badge"><span className="status-dot" />{isLiveMarket ? 'RPC market' : 'Demo market'}</span></div><div className="featured-main"><div><h3>{displayTitle}</h3><p>{displaySubtitle}</p></div><div className="probability"><span>YES</span><strong>{displayedProbability.toFixed(1)}%</strong><div className="probability-track"><span style={{ width: `${displayedProbability}%` }} /></div></div></div><div className="featured-footer"><span>{isLiveMarket ? 'On-chain close' : 'Demo close'} <strong>{displayClose}</strong></span><span>{isLiveMarket ? 'RPC state' : 'Liquidity'} <strong>{isLiveMarket ? (marketActive ? 'Active' : 'Closed') : market.liquidity}</strong></span><span>{isLiveMarket ? 'Market' : 'Volume'} <strong>{isLiveMarket ? (liveMarketName ?? 'pm-AMM') : market.volume}</strong></span><span className="open-link">Inspect trade <ArrowUpRight /></span></div></button>
                 <div className="market-stack">{marketList.map((item) => <button className="market-row" disabled={tradeLocked} key={item.id} onClick={() => { resetTxState(); setActiveMarketId(item.id) }}><div className={`mini-signal accent-${item.accent}`} /><div className="market-row-title"><span>{item.eyebrow}</span><strong>{item.title}</strong></div><div className="row-prob"><span>YES</span><strong>{item.probability}%</strong></div><div className="row-close">{item.closes}<small>to close</small></div><ArrowUpRight /></button>)}</div>
               </div></div>
 
-              <aside className="trade-panel panel-surface"><div className="panel-label-row"><span className="section-kicker">INDICATIVE QUOTE</span><span className="shield-label">◈ {isLiveMarket ? 'RPC read' : 'Preview only'}</span></div><h2>{displayTitle}</h2><div className="price-readout"><div><span className="tiny-label">{isLiveMarket ? 'RPC YES PRICE' : 'DEMO YES PRICE'}</span><strong>{displayedProbability.toFixed(2)}¢</strong></div><div className="price-change">{isLiveMarket ? 'RPC' : '+2.8%'}<small>{isLiveMarket ? 'devnet read' : 'demo change'}</small></div></div><div className="choice-toggle"><button disabled={tradeLocked} aria-pressed={side === 'yes'} className={side === 'yes' ? 'choice active yes' : 'choice'} onClick={() => { resetTxState(); setSide('yes') }}><span>YES</span><strong>{displayedProbability.toFixed(1)}¢</strong></button><button disabled={tradeLocked} aria-pressed={side === 'no'} className={side === 'no' ? 'choice active no' : 'choice'} onClick={() => { resetTxState(); setSide('no') }}><span>NO</span><strong>{(100 - displayedProbability).toFixed(1)}¢</strong></button></div><label className="amount-label" htmlFor="amount">I want to spend <span>mUSDC</span></label><div className="amount-field"><input disabled={tradeLocked} id="amount" type="text" inputMode="decimal" min="0.01" max="1000" step="0.01" aria-invalid={!amountValid} aria-describedby={amountValid ? undefined : 'amount-error'} value={amount} onChange={(event) => { const next = event.target.value; if (/^\d*(\.\d{0,2})?$/.test(next)) { resetTxState(); setAmount(next) } }} /><span>mUSDC</span><button disabled={tradeLocked} onClick={() => { resetTxState(); setAmount('1000') }}>MAX</button></div>{!amountValid && <p id="amount-error" className="input-error">Enter an amount between 0.01 and 1,000 mUSDC.</p>}<div className="quote-breakdown"><div><span>Indicative shares</span><strong>{estimatedShares} {side.toUpperCase()}</strong></div><div><span>Indicative payout</span><strong>{potentialPayout} mUSDC</strong></div><div><span>Protocol fee</span><strong>2% included</strong></div><div><span>Resolution rule</span><strong className="resolution-value">{displayResolutionRule}</strong></div><div><span>Resolution feed</span><strong className="resolution-value">{displayResolutionFeed}</strong></div></div><button className="review-button" disabled={!amountValid || tradeLocked} onClick={() => setReviewOpen(true)}>Review trade <ArrowUpRight /></button><p className="panel-footnote">{isLiveMarket ? (marketActive ? 'Live market read · final quote refreshes before signing' : 'This RPC market is closed · signing is disabled') : 'Preview state · select the RPC market for devnet signing'}</p></aside>
+              <aside className="trade-panel panel-surface"><div className="panel-label-row"><span className="section-kicker">INDICATIVE QUOTE</span><span className="shield-label">◈ {isLiveMarket ? 'RPC read' : 'Preview only'}</span></div><h2>{displayTitle}</h2><div className="price-readout"><div><span className="tiny-label">{isLiveMarket ? 'RPC YES PRICE' : 'DEMO YES PRICE'}</span><strong>{displayedProbability.toFixed(2)}¢</strong></div><div className="price-change">{isLiveMarket ? 'RPC' : '+2.8%'}<small>{isLiveMarket ? 'devnet read' : 'demo change'}</small></div></div><div className="choice-toggle"><button disabled={tradeLocked} aria-pressed={side === 'yes'} className={side === 'yes' ? 'choice active yes' : 'choice'} onClick={() => { resetTxState(); setSide('yes') }}><span>YES</span><strong>{displayedProbability.toFixed(1)}¢</strong></button><button disabled={tradeLocked} aria-pressed={side === 'no'} className={side === 'no' ? 'choice active no' : 'choice'} onClick={() => { resetTxState(); setSide('no') }}><span>NO</span><strong>{(100 - displayedProbability).toFixed(1)}¢</strong></button></div><label className="amount-label" htmlFor="amount">I want to spend <span>mUSDC</span></label><div className="amount-field"><input disabled={tradeLocked} id="amount" type="text" inputMode="decimal" min="0.01" max="1000" step="0.01" aria-invalid={!amountValid} aria-describedby={amountValid ? undefined : 'amount-error'} value={amount} onChange={(event) => { const next = event.target.value; if (/^\d*(\.\d{0,2})?$/.test(next)) { resetTxState(); setAmount(next) } }} /><span>mUSDC</span><button disabled={tradeLocked} onClick={() => { resetTxState(); setAmount('1000') }}>MAX</button></div>{!amountValid && <p id="amount-error" className="input-error">Enter an amount between 0.01 and 1,000 mUSDC.</p>}<div className="quote-breakdown"><div><span>Indicative shares</span><strong>{estimatedShares} {side.toUpperCase()}</strong></div><div><span>Indicative payout</span><strong>{potentialPayout} mUSDC</strong></div><div><span>Protocol fee</span><strong>2% included</strong></div><div><span>Resolution rule</span><strong className="resolution-value">{displayResolutionRule}</strong></div><div><span>Settlement</span><strong className="resolution-value">{displayResolutionFeed}</strong></div>{resolutionAuthority && <div><span>On-chain authority</span><strong title={resolutionAuthority}>{resolutionAuthority.slice(0, 8)}…{resolutionAuthority.slice(-8)}</strong></div>}</div><button className="review-button" disabled={!amountValid || tradeLocked} onClick={() => setReviewOpen(true)}>Review trade <ArrowUpRight /></button><p className="panel-footnote">{isLiveMarket ? (marketActive ? 'Live market read · final quote refreshes before signing' : 'This RPC market is closed · signing is disabled') : 'Preview state · select the RPC market for devnet signing'}</p>
+                {isLiveMarket && connected && publicKey && (
+                  <details className="devnet-funding">
+                    <summary>Fund this devnet wallet</summary>
+                    <code>{publicKey.toBase58()}</code>
+                    <p>Copy this public address. Use devnet funds only.</p>
+                    <a href="https://faucet.solana.com/" target="_blank" rel="noreferrer">Solana Faucet (devnet SOL)</a>
+                    {' · '}
+                    <a href="https://pm-amm-devnet.vercel.app/" target="_blank" rel="noreferrer">PREDICT devnet faucet (mUSDC)</a>
+                  </details>
+                )}
+              </aside>
             </section>
             <section className="confidence-strip" id="how-it-works"><div className="strip-number">01</div><div><p className="section-kicker">THE PRE-FLIGHT CHECK</p><h2>Three questions before every signature.</h2></div><div className="check-item"><span>01</span><strong>What will I pay?</strong><small>Executable price, not a midpoint.</small></div><div className="check-item"><span>02</span><strong>What can I receive?</strong><small>Shares, payout, and exit value.</small></div><div className="check-item"><span>03</span><strong>How does it resolve?</strong><small>Rule, feed, and close time.</small></div></section>
           </>
@@ -175,7 +189,7 @@ function App() {
         <footer className="footer"><span>PRE-FLIGHT FOR PREDICTION MARKETS</span><span>Built on Solana · Powered by PREDICT pm-AMM</span><span>Preview / devnet</span></footer>
       </main>
 
-      {reviewOpen && <div className="modal-backdrop" role="presentation" onClick={() => { if (!tradeLocked) setReviewOpen(false) }}><div className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title" onClick={(event) => event.stopPropagation()}><button className="close-modal" disabled={tradeLocked} onClick={() => setReviewOpen(false)} aria-label="Close review">×</button><p className="section-kicker">FINAL CHECK · DEVNET</p><h2 id="review-title">Review your trade.</h2><p className="modal-copy">The market account and quote are refreshed immediately before signing.</p><div className="modal-summary"><span>{side.toUpperCase()} on {displayTitle}</span><strong>{amount} mUSDC</strong><small>Indicative: ≈ {estimatedShares} shares · payout ≈ {potentialPayout} mUSDC</small></div><div className="modal-warning"><span>!</span><p>Resolution rule: {displayResolutionRule}. {isLiveMarket ? `Target market: ${liveMarketName ?? 'pm-AMM market'} · ${marketActive ? 'active' : 'closed'}.` : 'This is preview data; only the RPC market can sign.'}</p></div>{txState === 'success' && <p className="tx-success">Confirmed: <a href={`https://explorer.solana.com/tx/${txMessage}?cluster=devnet`} target="_blank" rel="noreferrer">view transaction ↗</a></p>}{txState === 'error' && <p className="tx-error">{txMessage}</p>}<button className="review-button" disabled={!canSign || txState === 'pending' || txState === 'success'} onClick={() => void executeTrade()}>{txState === 'pending' ? 'Waiting for wallet…' : txState === 'success' ? 'Trade confirmed' : !connected ? 'Connect wallet first' : !isLiveMarket ? 'Select RPC market' : !marketActive ? 'Market is closed' : !liveTermsVerified ? 'Terms not verified' : 'Sign on devnet'} <ArrowUpRight /></button><p className="modal-footnote">Uses the official pm-AMM SDK, protocol fee treatment, and a 1% minimum-output buffer. The UI values remain indicative until the refreshed quote is submitted.</p></div></div>}
+      {reviewOpen && <div className="modal-backdrop" role="presentation" onClick={() => { if (!tradeLocked) setReviewOpen(false) }}><div className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title" onClick={(event) => event.stopPropagation()}><button className="close-modal" disabled={tradeLocked} onClick={() => setReviewOpen(false)} aria-label="Close review">×</button><p className="section-kicker">FINAL CHECK · DEVNET</p><h2 id="review-title">Review your trade.</h2><p className="modal-copy">The market account and quote are refreshed immediately before signing.</p><div className="modal-summary"><span>{side.toUpperCase()} on {displayTitle}</span><strong>{amount} mUSDC</strong><small>Indicative: ≈ {estimatedShares} shares · payout ≈ {potentialPayout} mUSDC</small></div><div className="modal-warning"><span>!</span><p>Resolution rule: {displayResolutionRule}. {isLiveMarket ? `Target market: ${liveMarketName ?? 'pm-AMM market'} · ${marketActive ? 'active' : 'closed'}.` : 'This is preview data; only the RPC market can sign.'}</p></div>{resolutionAuthority && marketAddress && <p className="modal-footnote" style={{ overflowWrap: 'anywhere' }}>Manual resolution; no oracle enforces the stated rule.<br />On-chain authority: <a href={`https://explorer.solana.com/address/${resolutionAuthority}?cluster=devnet`} target="_blank" rel="noreferrer">{resolutionAuthority}</a><br />Market PDA: {marketAddress.toBase58()}</p>}{txState === 'success' && <p className="tx-success">Confirmed: <a href={`https://explorer.solana.com/tx/${txMessage}?cluster=devnet`} target="_blank" rel="noreferrer">view transaction ↗</a></p>}{txState === 'error' && <p className="tx-error">{txMessage}</p>}<button className="review-button" disabled={!canSign || txState === 'pending' || txState === 'success'} onClick={() => void executeTrade()}>{txState === 'pending' ? 'Waiting for wallet…' : txState === 'success' ? 'Trade confirmed' : !connected ? 'Connect wallet first' : !isLiveMarket ? 'Select RPC market' : !marketActive ? 'Market is closed' : !liveMarketMatches ? 'Market does not match' : 'Sign on devnet'} <ArrowUpRight /></button><p className="modal-footnote">Uses the official pm-AMM SDK, protocol fee treatment, and a 1% minimum-output buffer. The UI values remain indicative until the refreshed quote is submitted.</p></div></div>}
     </div>
   )
 }

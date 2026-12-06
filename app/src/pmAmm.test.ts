@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { PublicKey } from '@solana/web3.js'
-import { isVerifiedPreflightMarket, USDC_MINT } from './pmAmm'
+import { DEMO_MARKET_PDA, isVerifiedPreflightMarket, selectedMarketAddress, USDC_MINT } from './pmAmm'
+
+it('selects exactly one canonical devnet market address, without silent fallback', () => {
+  const key = PublicKey.unique().toBase58()
+  expect(selectedMarketAddress('')?.toBase58()).toBe(DEMO_MARKET_PDA.toBase58())
+  expect(selectedMarketAddress(`?market=${key}`)?.toBase58()).toBe(key)
+  expect(selectedMarketAddress('?market=')).toBeNull()
+  expect(selectedMarketAddress(`?market=${encodeURIComponent(` ${key}`)}`)).toBeNull()
+  expect(selectedMarketAddress(`?market=${key}&market=${key}`)).toBeNull()
+})
 
 const nameBytes = (name: string) => Array.from(new TextEncoder().encode(name.padEnd(64, '\0')))
 const account = (name: string, collateralMint = USDC_MINT) => ({
@@ -24,6 +33,7 @@ describe('isVerifiedPreflightMarket', () => {
   })
 
   it('rejects malformed or unrelated names', () => {
+    expect(isVerifiedPreflightMarket(account('Preflight SOL/USD ≥ $200 but resolves NO'))).toBe(false)
     expect(isVerifiedPreflightMarket(account('Preflight SOL/USD > $200 2026-12-05T15:00'))).toBe(false)
     expect(isVerifiedPreflightMarket(account('Quickstart 2026-12-05T15:00'))).toBe(false)
   })

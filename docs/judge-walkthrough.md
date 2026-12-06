@@ -10,13 +10,41 @@ The core action is a real PREDICT pm-AMM trade on Solana devnet. The frontend re
 
 ## What should a judge verify?
 
-1. Open the app and identify the `Devnet` network chip.
-2. Confirm that the featured market is labeled `RPC market` while the other cards remain demo data.
-3. Change YES/NO and amount; inspect fee-aware indicative values.
-4. Read the resolution rule and authority-resolved status.
-5. Connect Phantom if available.
-6. Open review and confirm that demo, expired, unresolved, wrong-mint, or unverified terms cannot sign.
-7. With an active fixture, sign the devnet swap and follow the explorer link.
+1. [Start the app](../README.md#run-locally) and open [the current judge fixture](http://127.0.0.1:5173/?market=GRe16PTzXSzFU8nWX3k1CJgR59H6frjTwwrTsBqk7tM7). It closes on **Dec 20, 2026 at 20:24:15 UTC**. Look for `RPC market` and `Active`; the other cards are previews.
+2. Connect a disposable devnet Phantom wallet or choose `Burner Wallet`. Expand `Fund this devnet wallet` and copy its **public** address. Keep the tab open: the burner is in-memory and may get a new address on reload. Never use it for real funds.
+3. Get devnet SOL at [Solana Faucet](https://faucet.solana.com/) and select **Devnet**. If it declines or is rate-limited, transfer at least 0.05 **devnet** SOL from an already-funded disposable wallet. Never send mainnet SOL.
+4. Get mock collateral from the [PREDICT devnet app](https://pm-amm-devnet.vercel.app/) or use the same official faucet endpoint with the public address (Bash, Git Bash or WSL):
+
+   ```bash
+   curl --fail-with-body https://pm-amm-devnet.vercel.app/api/faucet \
+     -H 'Content-Type: application/json' \
+     -d '{"wallet":"YOUR_DISPOSABLE_PUBLIC_ADDRESS"}'
+   ```
+
+   A successful response returns a devnet transaction signature. `sol: 0` means the faucet supplied mUSDC only; step 3 still applies. If the mUSDC faucet limits you, use an existing funded devnet wallet or transfer at least 5 mUSDC of mint `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` from one.
+5. Select **YES**, enter **5 mUSDC**, and click **Review trade**. Read the stated threshold, full on-chain authority and market address. This market is **manually resolved**; the program does not enforce the threshold with an oracle.
+6. Click **Sign on devnet** and follow the confirmed Explorer link. The estimate after refresh is a new quote, not the actual fill. Use the receipt's token balance changes to check the fill.
+
+### Replace an expired fixture
+
+Use `/?market=<DEVNET_MARKET_PDA>` with an active Preflight-style market and the configured devnet collateral. To create one, [install the app dependencies](../README.md#run-locally), then run from the repository root using a funded **disposable** devnet keypair.
+
+**Bash or WSL (with Linux/macOS Node):**
+
+```bash
+NODE_PATH="$PWD/app/node_modules" WALLET="$HOME/.config/solana/preflight-devnet.json" \
+  DURATION_SECS=1209600 node scripts/pm-amm-quickstart.cjs
+```
+
+**Git Bash (with Windows Node):** use native Windows paths in the environment variables. Windows Node cannot resolve the Git Bash `/c/...` form of `$PWD` in `NODE_PATH`.
+
+```bash
+NODE_PATH="$(pwd -W)/app/node_modules" \
+  WALLET="$(cygpath -am "$HOME/.config/solana/preflight-devnet.json")" \
+  DURATION_SECS=1209600 node scripts/pm-amm-quickstart.cjs
+```
+
+Keep the keypair outside the checkout. The script prints the new market PDA, close time and smoke-swap receipt. It uses mock collateral to seed the market and buy YES. Use the PDA, not the reference site's numeric market ID. Expired or resolved markets do not sign.
 
 ## The strongest evidence
 
@@ -30,10 +58,19 @@ The canonical disposable-wallet integration test completed:
 
 This evidence is recorded in `docs/problem-research.md` and the repeatable script is `scripts/pm-amm-quickstart.cjs`.
 
+The browser path was also exercised against the six-hour fixture:
+
+- connected a disposable Burner Wallet
+- opened the live review gate with 5 mUSDC on YES
+- submitted the pm-AMM swap from the browser
+- verified the returned signature as `finalized` with `err: null`
+- captured the result in `artifacts/video/preflight-browser-signing-demo.mp4`
+
 ## Honest limitations
 
-- The recorded smoke-test market had a one-hour duration and is now expired.
+- The recording fixture was active in the video and has since closed. The current judge fixture is separate and is scheduled to stay open through judging.
 - The public RPC faucet can be unavailable or rate-limited.
+- Burner Wallet is included only for isolated devnet testing; it is not a production wallet and must never receive real funds.
 - Resolution is authority-driven in the current pm-AMM integration; the UI does not claim an oracle feed that it does not actually read.
 - The positions view is a prepared surface; a complete position indexer is outside this narrow MVP.
 

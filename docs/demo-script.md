@@ -4,7 +4,7 @@
 
 - Start the app with `cd app && pnpm dev --host 127.0.0.1`.
 - Use the current UI for the visual walkthrough.
-- If a fresh active devnet fixture is available, use it for the signing segment.
+- If a fresh active devnet fixture is available, use it for the signing segment with a disposable Burner Wallet or Phantom wallet.
 - If not, keep the expired fixture visible and say that Preflight fails closed; do not fake a transaction.
 
 ## 0:00–0:12 — The problem
@@ -43,11 +43,11 @@ Open the review modal. If the fixture is expired, show `Market is closed` and sa
 
 With a fresh active fixture and funded disposable devnet wallet:
 
-> The final quote is recomputed from the fetched account. The SDK swap includes the protocol fee treatment and a minimum-output bound. I approve in Phantom, then Preflight refreshes the account and links directly to the confirmed devnet transaction.
+> The final quote is recomputed from the fetched account. The SDK swap includes the protocol fee treatment and a minimum-output bound. I sign with an isolated devnet wallet, then Preflight refreshes the account and links directly to the confirmed devnet transaction.
 
 Show the transaction link and updated probability.
 
-The current verified fixture and finalized swap are recorded in `docs/devnet-demo-record.md`. The live reel in `artifacts/video/preflight-live-demo.mp4` shows the active market, quote, review gate, and Explorer proof. It does not simulate Phantom approval; the browser-only approval step remains a final capture task in a profile with a connected wallet.
+The current verified fixture and finalized swap are recorded in `docs/devnet-demo-record.md`. The browser-signing evidence reel in `artifacts/video/preflight-browser-signing-demo.mp4` shows the active market, live quote, review gate, signing transition, and confirmed Explorer link. It uses the disposable Burner Wallet on devnet only.
 
 If no active fixture is available, skip this segment and show the recorded proof instead:
 

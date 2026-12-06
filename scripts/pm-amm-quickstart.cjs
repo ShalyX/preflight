@@ -5,7 +5,7 @@
 //   (deps: @pm-amm/sdk @solana/web3.js @anchor-lang/core @solana/spl-token)
 //
 // 1. loads (or creates) a local devnet keypair: ./devnet-wallet.json
-// 2. claims 1,000 mUSDC from the faucet API if the wallet has < 50 mUSDC
+// 2. claims 1,000 mUSDC from the faucet API if the wallet has less than the seed + swap cost (55 mUSDC)
 //    (during events the faucet also drips devnet SOL for fees)
 // 3. falls back to a public devnet SOL airdrop if the wallet still has < 0.05 SOL
 // 4. creates a binary market seeded with 50 mUSDC of liquidity
@@ -22,11 +22,15 @@ const { getAssociatedTokenAddressSync } = require("@solana/spl-token");
 const { PmAmmClient } = require("@pm-amm/sdk");
 const { i80f48ToNumber, priceFromReserves, estimateSwapOutput } = require("@pm-amm/sdk/math");
 
-const RPC = process.env.RPC_URL || "https://api.devnet.solana.com";
+const RPC = "https://api.devnet.solana.com";
 const APP = "https://pm-amm-devnet.vercel.app";
 const PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 const USDC_MINT = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ"); // devnet mock USDC (mUSDC), 6 dp
-const WALLET_FILE = process.env.WALLET || "./devnet-wallet.json";
+const USDC_SCALE = 1_000_000;
+const MARKET_SEED_USDC = 50;
+const SWAP_INPUT_USDC = 5;
+const MIN_USDC_BALANCE = MARKET_SEED_USDC + SWAP_INPUT_USDC;
+const WALLET_FILE = process.env.WALLET;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -35,7 +39,7 @@ function loadWallet() {
     return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(WALLET_FILE, "utf8"))));
   }
   const kp = Keypair.generate();
-  fs.writeFileSync(WALLET_FILE, JSON.stringify(Array.from(kp.secretKey)));
+  fs.writeFileSync(WALLET_FILE, JSON.stringify(Array.from(kp.secretKey)), { mode: 0o600, flag: "wx" });
   console.log(`created ${WALLET_FILE} (devnet only — never reuse on mainnet)`);
   return kp;
 }
@@ -69,7 +73,8 @@ async function usdcBalance(conn, owner) {
 }
 
 async function ensureUsdc(conn, owner) {
-  if ((await usdcBalance(conn, owner)) >= 50) return;
+  const balance = await usdcBalance(conn, owner);
+  if (balance >= MIN_USDC_BALANCE) return balance;
   console.log("claiming 1,000 mUSDC from the faucet…");
   const res = await fetch(`${APP}/api/faucet`, {
     method: "POST",
@@ -83,6 +88,11 @@ async function ensureUsdc(conn, owner) {
   }
   await conn.confirmTransaction(body.signature, "confirmed");
   if (body.sol) console.log(`faucet also sent ${body.sol} devnet SOL`);
+  const fundedBalance = await usdcBalance(conn, owner);
+  if (fundedBalance < MIN_USDC_BALANCE) {
+    throw new Error(`Need at least ${MIN_USDC_BALANCE} mUSDC to seed and swap; wallet has ${fundedBalance} mUSDC after the faucet claim.`);
+  }
+  return fundedBalance;
 }
 
 /**
@@ -103,37 +113,44 @@ function marketState(m) {
 }
 
 async function main() {
+  if (!WALLET_FILE) throw new Error("Set WALLET to a disposable devnet keypair path outside the repository.");
+  const durationSecs = Number(process.env.DURATION_SECS ?? "21600");
+  if (!Number.isSafeInteger(durationSecs) || durationSecs < 300 || durationSecs > 2_592_000) {
+    throw new Error("DURATION_SECS must be an integer from 300 to 2592000.");
+  }
   const conn = new Connection(RPC, "confirmed");
   const kp = loadWallet();
   console.log(`wallet  ${kp.publicKey.toBase58()}`);
 
-  await ensureUsdc(conn, kp.publicKey);
+  const usdc = await ensureUsdc(conn, kp.publicKey);
   const sol = await ensureSol(conn, kp.publicKey);
   console.log(
-    `balance ${(sol / LAMPORTS_PER_SOL).toFixed(3)} SOL · ${await usdcBalance(conn, kp.publicKey)} mUSDC`,
+    `balance ${(sol / LAMPORTS_PER_SOL).toFixed(3)} SOL · ${usdc} mUSDC`,
   );
 
   const provider = new AnchorProvider(conn, new Wallet(kp), { commitment: "confirmed" });
   const client = PmAmmClient.fromProvider(provider, PROGRAM_ID, USDC_MINT);
 
-  // Markets need a duration of at least 300 s (enforced on-chain).
+  // Six hours by default for retakes. A release fixture may use a longer window.
   const { marketId, marketPda } = await client.send.createMarket({
     name: `Preflight SOL/USD ≥ $200 ${new Date().toISOString().slice(0, 16)}`, // name: 1..64 bytes
-    durationSecs: 3600,
+    durationSecs,
     initialPriceBps: 5000, // 50% YES
-    depositUsdc: 50, // human units
+    depositUsdc: MARKET_SEED_USDC, // human units
   });
   const market = new PublicKey(marketPda);
   console.log(`market  ${marketPda}`);
 
   let m = await client.fetchMarket(market);
+  console.log(`close   ${new Date(m.endTs.toNumber() * 1000).toISOString()}`);
+  console.log(`authority ${m.authority.toBase58()}`);
   const before = marketState(m);
   console.log(`YES     ${(before.price * 100).toFixed(2)}%`);
 
   // Buy YES with 5 mUSDC. swap() takes RAW 6-dp units. The 2% fee comes off the
   // USDC leg and estimateSwapOutput is fee-unaware, so quote on 98% of the input
   // and accept 1% slippage on top.
-  const amountIn = 5_000_000;
+  const amountIn = SWAP_INPUT_USDC * USDC_SCALE;
   const { output } = estimateSwapOutput(before.x, before.y, before.lEff, amountIn * 0.98, "yes");
   const minOut = Math.floor(output * 0.99);
   const swapSignature = await client.send.swap(market, "usdcToYes", amountIn, minOut);
@@ -144,7 +161,7 @@ async function main() {
     getAssociatedTokenAddressSync(client.yesMint(market), kp.publicKey),
   );
   console.log(
-    `bought  ${yes.value.uiAmountString} YES for 5 mUSDC → YES now ${(marketState(m).price * 100).toFixed(2)}%`,
+    `bought  ${yes.value.uiAmountString} YES for ${SWAP_INPUT_USDC} mUSDC → YES now ${(marketState(m).price * 100).toFixed(2)}%`,
   );
   console.log(`swap   https://explorer.solana.com/tx/${swapSignature}?cluster=devnet`);
   console.log(

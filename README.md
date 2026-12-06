@@ -14,7 +14,7 @@ Prediction-market interfaces often show a probability or midpoint without making
 4. Connect a Solana wallet and review the market before signing.
 5. Recompute the devnet quote from the fetched market account, apply a minimum-output bound, submit the pm-AMM swap, and link to the confirmed transaction.
 
-The UI fails closed: demo markets never submit transactions, unverified market terms cannot sign, expired/resolved markets are blocked, and pending submissions lock the trade controls.
+The UI fails closed: preview markets cannot submit transactions, nonmatching market names or collateral cannot sign, expired/resolved markets are blocked, and pending submissions lock the trade controls. The market name states the threshold; the displayed on-chain authority resolves the outcome manually. The program does not enforce the SOL/USD rule using an oracle.
 
 ## Repository layout
 
@@ -29,19 +29,21 @@ The UI fails closed: demo markets never submit transactions, unverified market t
 - `docs/demo-script.md` — timed demo script
 - `docs/judge-walkthrough.md` — judge-facing narrative
 - `docs/submission-checklist.md` — final submission checklist
-- `artifacts/` — screenshots, architecture visual, and demo storyboard video
+- `artifacts/` — screenshots, architecture visual, and browser-signing evidence reel
 
 ## Run locally
 
-Requirements: Node.js, pnpm, and a modern browser.
+Requirements: Node.js 24, pnpm 10, and a modern browser.
 
 ```bash
 cd app
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev --host 127.0.0.1
 ```
 
 Open `http://127.0.0.1:5173`.
+
+Use the [fresh-wallet walkthrough](docs/judge-walkthrough.md) to fund a disposable devnet wallet and trade. Open `/?market=<DEVNET_MARKET_PDA>` to select a replacement fixture without editing the source; use the market account address, not its numeric ID. Only a matching PREDICT pm-AMM market with the devnet collateral can sign.
 
 ## Validate locally
 
@@ -49,13 +51,13 @@ Open `http://127.0.0.1:5173`.
 cd app
 pnpm test
 pnpm exec tsc --noEmit
-pnpm exec oxlint .
+pnpm exec oxlint src vite.config.ts
 pnpm run build
 ```
 
 ## Devnet integration
 
-The frontend targets Solana devnet and the PREDICT pm-AMM program. It uses the devnet mock mUSDC mint and supports Phantom through the Solana wallet adapter.
+The frontend targets Solana devnet and the PREDICT pm-AMM program. It uses the devnet mock mUSDC mint and supports Phantom plus the isolated Burner Wallet adapter for disposable devnet testing.
 
 The canonical disposable-wallet smoke test verified:
 
@@ -65,19 +67,19 @@ The canonical disposable-wallet smoke test verified:
 - post-trade YES price: 53.03%
 - reference market: `https://pm-amm-devnet.vercel.app/market/85405994107845`
 
-That market was intentionally created with a one-hour lifetime for the protocol smoke test and has since expired. The app detects this and disables signing rather than pretending it is active. A new active fixture should be created immediately before the final live demo when faucet access is available.
+That market was intentionally created with a one-hour lifetime for the protocol smoke test and has since expired. The app detects this and disables signing rather than pretending it is active. The recording fixture now uses a six-hour lifetime so setup, QA, and retakes do not race the clock.
 
 No mainnet wallet, mainnet transaction, seed phrase, private key, or real funds belong in this repository. Disposable wallet files must remain outside version control.
 
 ## Submission material
 
 - [Architecture](docs/architecture.md)
-- [Fresh devnet demo record](docs/devnet-demo-record.md)
+- [Approved narrated demo](https://github.com/ShalyX/preflight/releases/tag/hackathon-demo) and [verified browser trade](docs/devnet-demo-record.md)
 - [Timed demo script](docs/demo-script.md)
 - [Judge walkthrough](docs/judge-walkthrough.md)
 - [Submission checklist](docs/submission-checklist.md)
 - [Visual architecture artifact](artifacts/preflight-architecture.html)
-- [Screenshots and storyboard video](artifacts/README.md)
+- [Screenshots and browser-signing evidence reel](artifacts/README.md)
 
 ## Current status
 
@@ -93,7 +95,7 @@ Implemented and verified:
 - transaction-link feedback
 - focused market-verification tests
 
-Current demo fixture: `GNj3RZLkFSZZdX4uxCoFHie3ScQEpqQ8yerWM1fcPVZB`, active for one hour from its creation, with the verified swap recorded in [the devnet demo record](docs/devnet-demo-record.md). Recreate it immediately before uploading if the window expires. The public RPC faucet may still refuse new SOL airdrops, so the funded disposable WSL wallet is kept outside the repository.
+Current judge fixture: [`GRe16PTzXSzFU8nWX3k1CJgR59H6frjTwwrTsBqk7tM7`](https://pm-amm-devnet.vercel.app/market/80268726683731), scheduled to close **December 20, 2026, 20:24:15 UTC**. The narrated video shows an earlier fixture; its finalized browser receipt remains independently verifiable after expiry.
 
 ## Attribution
 

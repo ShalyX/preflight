@@ -12,7 +12,7 @@
 
 - [x] PREDICT pm-AMM SDK is central to the featured flow
 - [x] Solana devnet configuration is explicit
-- [x] Phantom wallet adapter is wired
+- [x] Phantom and disposable Burner Wallet adapters are wired
 - [x] Collateral mint is checked
 - [x] Market condition boundary is checked
 - [x] Expiry/resolution checks are enforced
@@ -25,7 +25,7 @@
 
 - [x] `pnpm test`
 - [x] `pnpm exec tsc --noEmit`
-- [x] `pnpm exec oxlint .`
+- [x] `pnpm exec oxlint src vite.config.ts`
 - [x] `pnpm run build`
 - [x] Browser smoke test
 - [x] `git diff --check`
@@ -36,7 +36,8 @@
 - [x] Canonical create → quote → swap result recorded in `docs/problem-research.md`
 - [x] Local screenshots in `artifacts/screenshots/`
 - [x] Architecture visual in `artifacts/preflight-architecture.html`
-- [x] Storyboard video in `artifacts/video/`
+- [x] Browser-signing evidence reel in `artifacts/video/`
+- [x] [Approved narrated demo](https://github.com/ShalyX/preflight/releases/tag/hackathon-demo) verified as a public download
 - [x] Fresh active fixture and verified swap record in `docs/devnet-demo-record.md`
 - [x] Timed demo script in `docs/demo-script.md`
 - [x] Judge walkthrough in `docs/judge-walkthrough.md`
@@ -45,7 +46,7 @@
 
 - [x] Create a fresh active devnet market immediately before recording.
 - [x] Fund a disposable devnet wallet; do not use mainnet funds.
-- [ ] Run one fresh browser wallet swap and save the explorer URL. The CLI-backed swap is verified; browser wallet approval remains the final recording step.
-- [ ] Replace the storyboard video with a live interaction recording.
-- [ ] Confirm the submission form, repository URL, demo URL, and video URL.
-- [ ] Re-run the four validation commands from the README.
+- [x] Run one fresh browser wallet swap and save the finalized explorer URL.
+- [x] Capture the browser review → signing → confirmation evidence reel.
+- [x] Re-run the four validation commands from the README.
+- [ ] Sign in to the official submission form, submit the public repo and approved demo, then verify and save the entry URL.
