@@ -24,3 +24,6 @@
 .devnet-funding summary { cursor:pointer; }
 .devnet-funding code { display:block; margin-top:8px; overflow-wrap:anywhere; }
 .devnet-funding a, .modal-footnote a { color:var(--lime); }
+.review-metrics { display:grid; gap:5px; margin-top:7px; }
+.review-metrics small { display:flex; justify-content:space-between; gap:12px; }
+.review-metrics b { color:var(--text, #f3f2f5); white-space:nowrap; }
