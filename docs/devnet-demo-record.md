@@ -50,3 +50,11 @@ The fixture is intentionally disposable devnet state. Do not use the burner wall
 - Closes: `2026-12-20T20:24:15.000Z`
 - On-chain resolution authority: `9PFKqhegadzxv57vP2Mgbfjv5T3yd7h5xuTuTyQrBbgP`
 - [Reference market](https://pm-amm-devnet.vercel.app/market/80268726683731) · [Fixture smoke swap](https://explorer.solana.com/tx/2qTuQomhpXojCRy7EoYnKF3PmzppLCQdQYNangFx1rM5yiMBApp3QW4oz9yAekk4Yrb6KGkNLFVWw6zii7zjNeBA?cluster=devnet)
+
+### Hosted build smoke test (not pilot traction)
+
+- [Hosted app](https://shalyx.github.io/preflight/), source build `cc0a34c`.
+- Fresh disposable Burner Wallet: `HePRT4aRbjtpk1sS1d2Xfzf9jkrgsgwJ1G2MkpU91X84`.
+- Reviewed minimum: **8.908023 YES**. Preflight displayed **5.000000 mUSDC spent · 8.998005 YES received** from the matching receipt.
+- [Solana Explorer receipt](https://explorer.solana.com/tx/2UbRD4zo9Ei98bhF2RYy9qeCpv8DureVYimN32b9yoQzedUMSA6VHttbiZqdWjLmoru95s7LpK1rumN6txmZTat6?cluster=devnet): finalized, no error, slot `530269806`. RPC verified the matching signer, market, pm-AMM swap and token deltas.
+- Internal devnet QA only. No real funds and no independent tester counted.

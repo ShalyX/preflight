@@ -2,6 +2,8 @@
 
 Caraxes Labs submission for the Solana Perps & Prediction Markets hackathon.
 
+[Try Preflight live on devnet](https://shalyx.github.io/preflight/) · [Watch the approved demo](https://github.com/ShalyX/preflight/releases/tag/hackathon-demo)
+
 Preflight is a decision layer for prediction markets: it makes the amount paid, fee treatment, estimated outcome, market close, and resolution rule visible before a wallet signs.
 
 ## The product
