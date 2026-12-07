@@ -1,44 +1,47 @@
 import { AnchorProvider } from '@anchor-lang/core'
-import { deriveNoMint, deriveYesMint, PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
+import { deriveMarketPda, deriveMarketVault, deriveNoMint, deriveYesMint, PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import { estimateSwapOutput, i80f48ToNumber, priceFromReserves } from '@pm-amm/sdk/math'
 import { PublicKey, type Connection } from '@solana/web3.js'
 
 export const RPC_URL = 'https://api.devnet.solana.com'
 export const PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y')
 export const USDC_MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
-const preflightAuthority = new PublicKey('9PFKqhegadzxv57vP2Mgbfjv5T3yd7h5xuTuTyQrBbgP')
+const deadlineAuthority = new PublicKey('8EJdrvnfQiCpEELtAcLEX19Gdvkj2Db47egQH3SChYtn')
 
-export type TradableMarket = { address: PublicKey; authority: PublicKey; expectedName: string; symbol: string; rule: string }
+export type TradableMarket = { address: PublicKey; authority: PublicKey; expectedName: string; title: string; issue: string; sourceUrl: string }
 
 export const TRADABLE_MARKETS: readonly TradableMarket[] = [
   {
-    address: new PublicKey('GRe16PTzXSzFU8nWX3k1CJgR59H6frjTwwrTsBqk7tM7'),
-    authority: preflightAuthority,
-    expectedName: 'Preflight SOL/USD ≥ $200 2026-12-06T20:24',
-    symbol: 'SOL / USD',
-    rule: 'YES if SOL/USD ≥ $200 at close',
+    address: new PublicKey('EUwWTh6xj8CwhRZ643BQaiTvFDxtJDZHdfWzjufTX4jS'),
+    authority: deadlineAuthority,
+    expectedName: 'deadline:xShadowxIQ/deadline-markets#2',
+    title: 'Will Deadline’s dispute-protected resolution issue close?',
+    issue: 'Deadline #2',
+    sourceUrl: 'https://github.com/xShadowxIQ/deadline-markets/issues/2',
   },
   {
-    address: new PublicKey('AqazjtDpznjUVwRTGf8vR96WMr2qBiSMbTVdnnJjXtdB'),
-    authority: preflightAuthority,
-    expectedName: 'Preflight BTC/USD ≥ $110000 2026-12-07T17:36',
-    symbol: 'BTC / USD',
-    rule: 'YES if BTC/USD ≥ $110,000 at close',
+    address: new PublicKey('6uBSAd3EGoRmFF1FjR1hG1tagXcAPYPT57sXM5SHh8pf'),
+    authority: deadlineAuthority,
+    expectedName: 'deadline:sparkfun-labs/pm-amm#12',
+    title: 'Will PREDICT’s liquidity compute-limit issue close?',
+    issue: 'PREDICT pm-AMM #12',
+    sourceUrl: 'https://github.com/sparkfun-labs/pm-amm/issues/12',
   },
   {
-    address: new PublicKey('AtVfQHXNrLa7R2CUczQ87cjcaTXWUCJZ8LLo1JEp3MVr'),
-    authority: preflightAuthority,
-    expectedName: 'Preflight SOL/USD ≥ $150 2026-12-07T17:36',
-    symbol: 'SOL / USD',
-    rule: 'YES if SOL/USD ≥ $150 at close',
+    address: new PublicKey('BG9ow8DBNrzuoh6kBuzccguxp5bZPuwDnN2dPFJMY3NZ'),
+    authority: deadlineAuthority,
+    expectedName: 'deadline:solana-foundation/solana-improvement-documents#747',
+    title: 'Will Solana SIMD #747 close?',
+    issue: 'Solana SIMD #747',
+    sourceUrl: 'https://github.com/solana-foundation/solana-improvement-documents/issues/747',
   },
 ]
 
-export const DEMO_MARKET_PDA = TRADABLE_MARKETS[0].address
+export const DEMO_MARKET_PDA = new PublicKey('GRe16PTzXSzFU8nWX3k1CJgR59H6frjTwwrTsBqk7tM7')
 
 export function selectedMarketAddress(query: string): PublicKey | null {
   const [value, ...duplicates] = new URLSearchParams(query).getAll('market')
-  if (value === undefined) return DEMO_MARKET_PDA
+  if (value === undefined) return null
   if (duplicates.length || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value)) return null
   try {
     const address = new PublicKey(value)
@@ -64,8 +67,12 @@ export function createPmAmmClient(connection: Connection, wallet?: AdapterWallet
 
 export async function readMarketAccount(connection: Connection, address: PublicKey): Promise<MarketAccount | null> {
   const info = await connection.getAccountInfo(address, 'confirmed')
+  return decodeMarketAccount(createPmAmmClient(connection), info)
+}
+
+export function decodeMarketAccount(client: PmAmmClient, info: Awaited<ReturnType<Connection['getAccountInfo']>>): MarketAccount | null {
   if (!info || info.executable || !info.owner.equals(PROGRAM_ID)) return null
-  return createPmAmmClient(connection).program.coder.accounts.decode<MarketAccount>('market', info.data)
+  return client.program.coder.accounts.decode<MarketAccount>('market', info.data)
 }
 
 export function marketProbability(account: any): number {
@@ -87,12 +94,20 @@ export function isVerifiedPreflightMarket(account: any): boolean {
   return /^Preflight SOL\/USD ≥ \$200(?: \d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/.test(marketName(account)) && Boolean(account.collateralMint?.equals?.(USDC_MINT))
 }
 
-export function marketTradeTerms(address: PublicKey | null, account: Pick<MarketAccount, 'authority' | 'name' | 'collateralMint' | 'yesMint' | 'noMint'> | null, catalog = TRADABLE_MARKETS) {
+export function marketTradeTerms(address: PublicKey | null, account: Pick<MarketAccount, 'authority' | 'name' | 'collateralMint' | 'yesMint' | 'noMint' | 'marketId' | 'vault'> | null, catalog = TRADABLE_MARKETS) {
   if (!address || !account?.authority || !account.collateralMint.equals(USDC_MINT)) return null
   const listed = catalog.find((item) => item.address.equals(address))
   if (!listed || !listed.authority.equals(account.authority) || listed.expectedName !== marketName(account)) return null
+  if (!address.equals(deriveMarketPda(PROGRAM_ID, account.marketId)) || !account.vault.equals(deriveMarketVault(PROGRAM_ID, address))) return null
   if (!account.yesMint.equals(deriveYesMint(PROGRAM_ID, address)) || !account.noMint.equals(deriveNoMint(PROGRAM_ID, address))) return null
-  return { symbol: listed.symbol, rule: listed.rule }
+  return listed
+}
+
+export const DEADLINE_RULE = 'YES if the linked GitHub item is closed at the on-chain deadline; NO if it is open. Later changes do not count.'
+
+export function isOpenMarket(account: MarketAccount, now: number) {
+  return account.endTs.toNumber() > now && !account.resolved && account.winningSide === 0
+    && [account.lZero, account.reserveYes, account.reserveNo].every((value) => i80f48ToNumber(value) > 0)
 }
 
 export function swapQuote(account: any, amountUsdc: number, side: 'yes' | 'no') {

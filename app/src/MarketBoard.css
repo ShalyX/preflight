@@ -1,0 +1,45 @@
+.live-board { min-width:0; }
+.live-board-header { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; }
+.live-board-header .section-kicker { color:var(--lime); margin:0 0 9px; }
+.live-board h1 { margin:0; font-size:clamp(34px,5vw,54px); line-height:1; letter-spacing:-.065em; }
+.board-intro,.board-note { color:var(--muted); font-size:13px; line-height:1.6; }
+.board-intro { margin:12px 0 24px; }
+.board-refresh { min-height:44px; padding:0 13px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:var(--surface); font:11px var(--mono); }
+.board-refresh:not(:disabled):hover { border-color:var(--lime); }
+.board-refresh:disabled { opacity:.55; }
+.board-surface { background:var(--surface); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.board-labels,.board-row { display:grid; grid-template-columns:minmax(0,1fr) 124px 98px; align-items:center; gap:16px; padding:0 16px; }
+.board-labels { min-height:40px; color:var(--muted); font:10px var(--mono); }
+.board-labels>span:last-child { text-align:right; }
+.board-list { margin:0; padding:0; list-style:none; }
+.board-row { width:100%; min-height:86px; padding-block:12px; border:0; border-top:1px solid var(--line); text-align:left; color:var(--ink); background:transparent; }
+.board-row:not(:disabled):hover { background:var(--surface-2); }
+.board-row[aria-pressed='true'] { background:#202518; box-shadow:inset 3px 0 var(--lime); }
+.board-row:focus-visible { outline:2px solid var(--lime); outline-offset:-3px; }
+.board-name { display:grid; gap:5px; min-width:0; }
+.board-name small,.board-row time { font:11px var(--mono); color:var(--muted); }
+.board-name strong { font-size:14px; line-height:1.3; overflow-wrap:anywhere; }
+.board-prices { display:flex; gap:10px; font:11px var(--mono); font-variant-numeric:tabular-nums; }
+.board-prices small { display:block; color:var(--muted); font-size:9px; margin-bottom:4px; }
+.board-row time { text-align:right; line-height:1.4; }
+.board-status { min-height:94px; display:grid; align-items:center; padding:20px 16px; margin:0; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+.board-note { font-size:12px; margin:12px 0 0; }
+.board-ticket-placeholder { border:1px solid var(--line); border-radius:10px; background:var(--surface); padding:24px; }
+.board-ticket-placeholder h2 { font-size:20px; letter-spacing:-.03em; margin:8px 0; }
+.board-ticket-placeholder p { color:var(--muted); font-size:13px; line-height:1.6; }
+.workspace-grid.live-market-layout { align-items:start; column-gap:28px; }
+.trade-panel.live-ticket { border-radius:10px; }
+.live-ticket h2 { scroll-margin-top:135px; }
+.live-ticket .choice,.live-ticket .review-button { min-height:44px; }
+.modal-warning a { color:var(--lime); }
+.trade-source { font-size:12px; margin:0 0 16px; line-height:1.5; color:var(--muted); }
+.trade-source a { color:var(--lime); }
+.trade-panel .quote-breakdown dd { overflow-wrap:anywhere; }
+@media (max-width:620px) {
+  .board-labels { display:none; }
+  .board-row { grid-template-columns:minmax(0,1fr) auto; gap:8px 16px; padding:13px; }
+  .board-list li:first-child .board-row { border-top:0; }
+  .board-name { grid-column:1/-1; }
+  .board-prices small { display:inline; margin-right:2px; }
+  .board-status { border-top:0; }
+}

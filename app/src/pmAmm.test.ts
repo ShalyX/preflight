@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { PublicKey, type Connection } from '@solana/web3.js'
-import { deriveNoMint, deriveYesMint } from '@pm-amm/sdk'
+import { BN } from '@anchor-lang/core'
+import { deriveMarketPda, deriveMarketVault, deriveNoMint, deriveYesMint } from '@pm-amm/sdk'
 import { DEMO_MARKET_PDA, isVerifiedPreflightMarket, marketTradeTerms, PROGRAM_ID, selectedMarketAddress, USDC_MINT } from './pmAmm'
 
 it('selects exactly one canonical devnet market address, without silent fallback', () => {
   const key = PublicKey.unique().toBase58()
-  expect(selectedMarketAddress('')?.toBase58()).toBe(DEMO_MARKET_PDA.toBase58())
+  expect(selectedMarketAddress('')).toBeNull()
   expect(selectedMarketAddress(`?market=${key}`)?.toBase58()).toBe(key)
   expect(selectedMarketAddress('?market=')).toBeNull()
   expect(selectedMarketAddress(`?market=${encodeURIComponent(` ${key}`)}`)).toBeNull()
@@ -41,12 +42,15 @@ describe('isVerifiedPreflightMarket', () => {
 })
 
 it('matches an explicitly configured market by address, exact title, mint and authority', () => {
-  const address = PublicKey.unique()
+  const marketId = new BN(37)
+  const address = deriveMarketPda(PROGRAM_ID, marketId)
   const authority = PublicKey.unique()
   const expectedName = 'Preflight BTC/USD ≥ $110000 2026-12-07T17:30'
-  const market = { address, authority, expectedName, symbol: 'BTC / USD', rule: 'YES if BTC/USD ≥ $110,000 at close' }
-  const valid = { ...account(expectedName), authority, yesMint: deriveYesMint(PROGRAM_ID, address), noMint: deriveNoMint(PROGRAM_ID, address) }
-  expect(marketTradeTerms(address, valid, [market])).toMatchObject({ symbol: 'BTC / USD', rule: market.rule })
+  const market = { address, authority, expectedName, title: 'Example', issue: 'Example issue', sourceUrl: 'https://example.com' }
+  const valid = { ...account(expectedName), authority, marketId, vault: deriveMarketVault(PROGRAM_ID, address), yesMint: deriveYesMint(PROGRAM_ID, address), noMint: deriveNoMint(PROGRAM_ID, address) }
+  expect(marketTradeTerms(address, valid, [market])).toEqual(market)
+  expect(marketTradeTerms(address, { ...valid, marketId: new BN(38) }, [market])).toBeNull()
+  expect(marketTradeTerms(address, { ...valid, vault: PublicKey.unique() }, [market])).toBeNull()
   expect(marketTradeTerms(address, { ...valid, authority: PublicKey.unique() }, [market])).toBeNull()
   expect(marketTradeTerms(address, { ...valid, ...account(expectedName, PublicKey.unique()) }, [market])).toBeNull()
   expect(marketTradeTerms(address, { ...valid, ...account(expectedName + ' extra') }, [market])).toBeNull()

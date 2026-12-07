@@ -5,6 +5,9 @@ import { createPmAmmClient, marketTradeTerms, marketName, PROGRAM_ID, RPC_URL, T
 
 // Original trades can outlive the market used by the current demo.
 const previousFixtures = [
+  'GRe16PTzXSzFU8nWX3k1CJgR59H6frjTwwrTsBqk7tM7',
+  'AqazjtDpznjUVwRTGf8vR96WMr2qBiSMbTVdnnJjXtdB',
+  'AtVfQHXNrLa7R2CUczQ87cjcaTXWUCJZ8LLo1JEp3MVr',
   '3dRb5wd4ifJns12N5TAWQJnb9dGa6F8SftmfZqPDc962',
   'GNj3RZLkFSZZdX4uxCoFHie3ScQEpqQ8yerWM1fcPVZB',
   'HHboTRu8mdoJJLWqoB7Ztna6sUV9y2YX4fgvnYuc1jPq',
@@ -18,7 +21,7 @@ const positionConnection = new Connection(RPC_URL, {
 type PositionMarket = { address: string; name: string; yesMint: string; noMint: string; endTs: number; resolved: boolean }
 type OwnedToken = { owner: string; mint: string; amount: bigint }
 
-export function isPositionMarketTracked(address: PublicKey, market: Pick<MarketAccount, 'name' | 'collateralMint' | 'authority' | 'yesMint' | 'noMint'>) {
+export function isPositionMarketTracked(address: PublicKey, market: Parameters<typeof marketTradeTerms>[1] & object) {
   if (previousFixtures.some((fixture) => fixture.equals(address))) return market.collateralMint.equals(USDC_MINT)
   return marketTradeTerms(address, market) !== null
 }

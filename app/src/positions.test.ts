@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodePositionTokens, isPositionMarketTracked, positionsFromWallet } from './positions'
 import { PublicKey } from '@solana/web3.js'
+import { BN } from '@anchor-lang/core'
 import { deriveNoMint, deriveYesMint } from '@pm-amm/sdk'
 import { TOKEN_PROGRAM_ID } from '@solana/spl-token'
 import { DEMO_MARKET_PDA, PROGRAM_ID, TRADABLE_MARKETS, USDC_MINT } from './pmAmm'
@@ -11,8 +12,8 @@ const token = (mint: string, amount: bigint, owner = wallet) => ({ owner, mint, 
 
 describe('positions from wallet token balances', () => {
   it('allows only a tracked fixture or verified Preflight condition', () => {
-    const account = (name: string) => ({ name: Array.from(new TextEncoder().encode(name)), collateralMint: USDC_MINT, authority: TRADABLE_MARKETS[0].authority, yesMint: deriveYesMint(PROGRAM_ID, DEMO_MARKET_PDA), noMint: deriveNoMint(PROGRAM_ID, DEMO_MARKET_PDA) })
-    expect(isPositionMarketTracked(DEMO_MARKET_PDA, account(TRADABLE_MARKETS[0].expectedName))).toBe(true)
+    const account = (name: string) => ({ name: Array.from(new TextEncoder().encode(name)), collateralMint: USDC_MINT, authority: TRADABLE_MARKETS[0].authority, marketId: new BN(0), vault: PublicKey.default, yesMint: deriveYesMint(PROGRAM_ID, DEMO_MARKET_PDA), noMint: deriveNoMint(PROGRAM_ID, DEMO_MARKET_PDA) })
+    expect(isPositionMarketTracked(DEMO_MARKET_PDA, account('Historical SOL/USD market'))).toBe(true)
     expect(isPositionMarketTracked(PublicKey.unique(), account('Unrelated pm-AMM market'))).toBe(false)
     expect(isPositionMarketTracked(PublicKey.unique(), account('Preflight SOL/USD ≥ $200'))).toBe(false)
   })
