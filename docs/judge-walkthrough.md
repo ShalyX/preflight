@@ -10,7 +10,7 @@ The core action is a real PREDICT pm-AMM trade on Solana devnet. The frontend re
 
 ## What should a judge verify?
 
-1. [Start the app](../README.md#run-locally) and open [the current judge fixture](http://127.0.0.1:5173/?market=GRe16PTzXSzFU8nWX3k1CJgR59H6frjTwwrTsBqk7tM7). It closes on **Dec 20, 2026 at 20:24:15 UTC**. Look for `RPC market` and `Active`; the other cards are previews.
+1. Open [Preflight Markets](https://shalyx.github.io/preflight/#markets) or [run locally](../README.md#run-locally). Under **Trade on Preflight**, select **SOL/USD ≥ $200**, **BTC/USD ≥ $110,000**, or **SOL/USD ≥ $150**. Look for `RPC market` and `Active`. The separate directory and demo previews do not trade.
 2. Connect a disposable devnet Phantom wallet or choose `Burner Wallet`. Open the wallet dropdown in the header for balances and to copy its **public** address. Keep the tab open: the burner is in-memory and may get a new address on reload. Never use it for real funds.
 3. Get devnet SOL at [Solana Faucet](https://faucet.solana.com/) and select **Devnet**. If it declines or is rate-limited, transfer at least 0.05 **devnet** SOL from an already-funded disposable wallet. Never send mainnet SOL.
 4. Click **Claim faucet** in the Preflight header to request mock collateral. If the official faucet reports a cap, the app shows the response without claiming funds arrived. For CLI testing, the same official endpoint accepts the public address (Bash, Git Bash or WSL):
@@ -28,7 +28,7 @@ The core action is a real PREDICT pm-AMM trade on Solana devnet. The frontend re
 
 ### Replace an expired fixture
 
-Use `/?market=<DEVNET_MARKET_PDA>` with an active Preflight-style market and the configured devnet collateral. To create one, [install the app dependencies](../README.md#run-locally), then run from the repository root using a funded **disposable** devnet keypair.
+Only the app's catalogued PDAs can sign. To create a replacement, [install the app dependencies](../README.md#run-locally), then run from the repository root using a funded **disposable** devnet keypair. Set `PREFLIGHT_MARKET` to `SOL_200` (default), `BTC_110`, or `SOL_150`.
 
 **Bash or WSL (with Linux/macOS Node):**
 
@@ -45,7 +45,7 @@ NODE_PATH="$(pwd -W)/app/node_modules" \
   DURATION_SECS=1209600 node scripts/pm-amm-quickstart.cjs
 ```
 
-Keep the keypair outside the checkout. The script prints the new market PDA, close time and smoke-swap receipt. It uses mock collateral to seed the market and buy YES. Use the PDA, not the reference site's numeric market ID. Expired or resolved markets do not sign.
+Keep the keypair outside the checkout. The script prints the new market PDA, exact name, authority, close time and smoke-swap receipt. Before replacing a catalog entry, add its old PDA to `previousFixtures` in `app/src/positions.ts` so existing holdings stay visible. Then update `TRADABLE_MARKETS` in `app/src/pmAmm.ts` and rebuild. The first catalog entry is the default. Use the PDA, not the reference site's numeric market ID; a deep link alone cannot authorize trading.
 
 ## The strongest evidence
 
@@ -69,7 +69,7 @@ The browser path was also exercised against the six-hour fixture:
 
 ## Honest limitations
 
-- The recording fixture was active in the video and has since closed. The current judge fixture is separate and is scheduled to stay open through judging.
+- The recording fixture was active in the video and has since closed. The current judge markets are separate: SOL/$200 closes Dec 20, 2026 at 20:24:15 UTC; BTC/$110k and SOL/$150 close Dec 21 at 17:36:16 and 17:36:41 UTC, respectively.
 - The public RPC faucet can be unavailable or rate-limited.
 - Burner Wallet is included only for isolated devnet testing; it is not a production wallet and must never receive real funds.
 - Resolution is authority-driven in the current pm-AMM integration; the UI does not claim an oracle feed that it does not actually read.
@@ -77,4 +77,4 @@ The browser path was also exercised against the six-hour fixture:
 
 ## Why the product is more than a mock
 
-The demo markets are visual scaffolding, but the featured path is protocol-backed. The UI distinguishes those states, blocks unsafe signing, and uses the on-chain account as the source of truth before submission.
+Each supported market is protocol-backed. Preflight distinguishes previews from live trading, and it verifies the selected account again immediately before requesting a signature.

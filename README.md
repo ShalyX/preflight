@@ -10,13 +10,13 @@ Preflight is a decision layer for prediction markets: it makes the amount paid, 
 
 Prediction-market interfaces often show a probability or midpoint without making the executable trade understandable. Preflight keeps the flow narrow:
 
-1. Read a binary crypto-price market from the PREDICT pm-AMM on Solana devnet.
+1. Select a supported binary crypto-price market from the PREDICT pm-AMM on Solana devnet.
 2. Choose YES or NO and enter an amount.
 3. See fee-aware indicative shares and payout, close time, and resolution metadata.
 4. Connect a Solana wallet and review the market before signing.
 5. Recompute the devnet quote from the fetched market account, apply a minimum-output bound, submit the pm-AMM swap, and link to the confirmed transaction.
 
-The UI fails closed: preview markets cannot submit transactions, nonmatching market names or collateral cannot sign, expired/resolved markets are blocked, and pending submissions lock the trade controls. The market name states the threshold; the displayed on-chain authority resolves the outcome manually. The program does not enforce the SOL/USD rule using an oracle.
+The UI checks each supported market's address, exact name, resolution authority, devnet collateral and derived outcome mints. Unlisted, expired and resolved accounts cannot sign. The displayed on-chain authority resolves the stated price rule manually; there is no oracle enforcement.
 
 ## Repository layout
 
@@ -45,7 +45,7 @@ pnpm dev --host 127.0.0.1
 
 Open `http://127.0.0.1:5173`.
 
-Use the [fresh-wallet walkthrough](docs/judge-walkthrough.md) to fund a disposable devnet wallet and trade. Open `/?market=<DEVNET_MARKET_PDA>` to select a replacement fixture without editing the source; use the market account address, not its numeric ID. Only a matching PREDICT pm-AMM market with the devnet collateral can sign.
+Use the [fresh-wallet walkthrough](docs/judge-walkthrough.md) to fund a disposable devnet wallet and trade. On **Markets**, select **SOL/USD ≥ $200**, **BTC/USD ≥ $110,000**, or **SOL/USD ≥ $150** to trade directly in Preflight. A `?market=<DEVNET_MARKET_PDA>#markets` link preselects the account; it cannot authorize an account outside the app's trade catalog. The separate devnet directory is read-only.
 
 ## Validate locally
 

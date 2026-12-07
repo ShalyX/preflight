@@ -1,7 +1,7 @@
 import { TOKEN_PROGRAM_ID, unpackAccount } from '@solana/spl-token'
 import { Connection, PublicKey, type AccountInfo } from '@solana/web3.js'
 import type { MarketAccount } from '@pm-amm/sdk'
-import { createPmAmmClient, DEMO_MARKET_PDA, isVerifiedPreflightMarket, marketName, PROGRAM_ID, RPC_URL, USDC_MINT } from './pmAmm'
+import { createPmAmmClient, marketTradeTerms, marketName, PROGRAM_ID, RPC_URL, TRADABLE_MARKETS, USDC_MINT } from './pmAmm'
 
 // Original trades can outlive the market used by the current demo.
 const previousFixtures = [
@@ -18,9 +18,9 @@ const positionConnection = new Connection(RPC_URL, {
 type PositionMarket = { address: string; name: string; yesMint: string; noMint: string; endTs: number; resolved: boolean }
 type OwnedToken = { owner: string; mint: string; amount: bigint }
 
-export function isPositionMarketTracked(address: PublicKey, market: Pick<MarketAccount, 'name' | 'collateralMint'>) {
-  const pinned = address.equals(DEMO_MARKET_PDA) || previousFixtures.some((fixture) => fixture.equals(address))
-  return market.collateralMint.equals(USDC_MINT) && (pinned || isVerifiedPreflightMarket(market))
+export function isPositionMarketTracked(address: PublicKey, market: Pick<MarketAccount, 'name' | 'collateralMint' | 'authority' | 'yesMint' | 'noMint'>) {
+  if (previousFixtures.some((fixture) => fixture.equals(address))) return market.collateralMint.equals(USDC_MINT)
+  return marketTradeTerms(address, market) !== null
 }
 
 export function decodePositionTokens(accounts: readonly { pubkey: PublicKey; account: AccountInfo<Buffer> }[]): OwnedToken[] {
@@ -44,8 +44,8 @@ export function positionsFromWallet(markets: PositionMarket[], tokens: OwnedToke
     .filter(({ yes, no }) => yes > 0n || no > 0n)
 }
 
-export async function loadPositions(owner: PublicKey, selectedMarket: PublicKey | null, connection = positionConnection) {
-  const marketAddresses = [...new Map([DEMO_MARKET_PDA, ...previousFixtures, ...(selectedMarket ? [selectedMarket] : [])]
+export async function loadPositions(owner: PublicKey, connection = positionConnection) {
+  const marketAddresses = [...new Map([...TRADABLE_MARKETS.map(({ address }) => address), ...previousFixtures]
     .map((address) => [address.toBase58(), address])).values()]
   const client = createPmAmmClient(connection)
   const [accounts, tokens] = await Promise.all([

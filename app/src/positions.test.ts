@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { decodePositionTokens, isPositionMarketTracked, positionsFromWallet } from './positions'
 import { PublicKey } from '@solana/web3.js'
+import { deriveNoMint, deriveYesMint } from '@pm-amm/sdk'
 import { TOKEN_PROGRAM_ID } from '@solana/spl-token'
-import { DEMO_MARKET_PDA, USDC_MINT } from './pmAmm'
+import { DEMO_MARKET_PDA, PROGRAM_ID, TRADABLE_MARKETS, USDC_MINT } from './pmAmm'
 
 const market = { address: 'market-1', name: 'SOL/USD example', yesMint: 'yes-mint', noMint: 'no-mint', resolved: false, endTs: 99999 }
 const wallet = 'connected-wallet'
@@ -10,10 +11,10 @@ const token = (mint: string, amount: bigint, owner = wallet) => ({ owner, mint, 
 
 describe('positions from wallet token balances', () => {
   it('allows only a tracked fixture or verified Preflight condition', () => {
-    const account = (name: string) => ({ name: Array.from(new TextEncoder().encode(name)), collateralMint: USDC_MINT })
-    expect(isPositionMarketTracked(DEMO_MARKET_PDA, account('Original fixture'))).toBe(true)
+    const account = (name: string) => ({ name: Array.from(new TextEncoder().encode(name)), collateralMint: USDC_MINT, authority: TRADABLE_MARKETS[0].authority, yesMint: deriveYesMint(PROGRAM_ID, DEMO_MARKET_PDA), noMint: deriveNoMint(PROGRAM_ID, DEMO_MARKET_PDA) })
+    expect(isPositionMarketTracked(DEMO_MARKET_PDA, account(TRADABLE_MARKETS[0].expectedName))).toBe(true)
     expect(isPositionMarketTracked(PublicKey.unique(), account('Unrelated pm-AMM market'))).toBe(false)
-    expect(isPositionMarketTracked(PublicKey.unique(), account('Preflight SOL/USD ≥ $200'))).toBe(true)
+    expect(isPositionMarketTracked(PublicKey.unique(), account('Preflight SOL/USD ≥ $200'))).toBe(false)
   })
   it('reports broken token account data instead of reporting no holdings', () => {
     expect(() => decodePositionTokens([{ pubkey: PublicKey.unique(), account: { owner: TOKEN_PROGRAM_ID, data: Buffer.alloc(12), lamports: 1, executable: false } }])).toThrow('Could not verify all wallet token balances')

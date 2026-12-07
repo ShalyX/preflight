@@ -31,6 +31,11 @@ const MARKET_SEED_USDC = 50;
 const SWAP_INPUT_USDC = 5;
 const MIN_USDC_BALANCE = MARKET_SEED_USDC + SWAP_INPUT_USDC;
 const WALLET_FILE = process.env.WALLET;
+const PREFLIGHT_MARKETS = {
+  SOL_200: "Preflight SOL/USD ≥ $200",
+  BTC_110: "Preflight BTC/USD ≥ $110000",
+  SOL_150: "Preflight SOL/USD ≥ $150",
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -113,6 +118,10 @@ function marketState(m) {
 }
 
 async function main() {
+  const marketChoice = process.env.PREFLIGHT_MARKET ?? "SOL_200";
+  if (!Object.hasOwn(PREFLIGHT_MARKETS, marketChoice)) {
+    throw new Error(`PREFLIGHT_MARKET must be one of: ${Object.keys(PREFLIGHT_MARKETS).join(", ")}.`);
+  }
   if (!WALLET_FILE) throw new Error("Set WALLET to a disposable devnet keypair path outside the repository.");
   const durationSecs = Number(process.env.DURATION_SECS ?? "21600");
   if (!Number.isSafeInteger(durationSecs) || durationSecs < 300 || durationSecs > 2_592_000) {
@@ -132,14 +141,18 @@ async function main() {
   const client = PmAmmClient.fromProvider(provider, PROGRAM_ID, USDC_MINT);
 
   // Six hours by default for retakes. A release fixture may use a longer window.
-  const { marketId, marketPda } = await client.send.createMarket({
-    name: `Preflight SOL/USD ≥ $200 ${new Date().toISOString().slice(0, 16)}`, // name: 1..64 bytes
+  const name = `${PREFLIGHT_MARKETS[marketChoice]} ${new Date().toISOString().slice(0, 16)}`; // name: 1..64 bytes
+  const { marketId, marketPda, signature: createSignature } = await client.send.createMarket({
+    name,
     durationSecs,
     initialPriceBps: 5000, // 50% YES
     depositUsdc: MARKET_SEED_USDC, // human units
   });
   const market = new PublicKey(marketPda);
   console.log(`market  ${marketPda}`);
+  console.log(`name    ${name}`);
+  console.log(`ref ID  ${marketId}`);
+  console.log(`create https://explorer.solana.com/tx/${createSignature}?cluster=devnet`);
 
   let m = await client.fetchMarket(market);
   console.log(`close   ${new Date(m.endTs.toNumber() * 1000).toISOString()}`);
@@ -154,6 +167,7 @@ async function main() {
   const { output } = estimateSwapOutput(before.x, before.y, before.lEff, amountIn * 0.98, "yes");
   const minOut = Math.floor(output * 0.99);
   const swapSignature = await client.send.swap(market, "usdcToYes", amountIn, minOut);
+  console.log(`swap   https://explorer.solana.com/tx/${swapSignature}?cluster=devnet`);
 
   await sleep(1000);
   m = await client.fetchMarket(market);
@@ -163,7 +177,6 @@ async function main() {
   console.log(
     `bought  ${yes.value.uiAmountString} YES for ${SWAP_INPUT_USDC} mUSDC → YES now ${(marketState(m).price * 100).toFixed(2)}%`,
   );
-  console.log(`swap   https://explorer.solana.com/tx/${swapSignature}?cluster=devnet`);
   console.log(
     `\nopen it: ${APP}/market/${marketId}   (the app routes by numeric marketId, not the PDA)`,
   );

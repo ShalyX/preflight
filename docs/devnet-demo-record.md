@@ -58,3 +58,12 @@ The fixture is intentionally disposable devnet state. Do not use the burner wall
 - Reviewed minimum: **8.908023 YES**. Preflight displayed **5.000000 mUSDC spent · 8.998005 YES received** from the matching receipt.
 - [Solana Explorer receipt](https://explorer.solana.com/tx/2UbRD4zo9Ei98bhF2RYy9qeCpv8DureVYimN32b9yoQzedUMSA6VHttbiZqdWjLmoru95s7LpK1rumN6txmZTat6?cluster=devnet): finalized, no error, slot `530269806`. RPC verified the matching signer, market, pm-AMM swap and token deltas.
 - Internal devnet QA only. No real funds and no independent tester counted.
+
+## Multi-market browser QA
+
+The same disposable devnet Burner Wallet placed these orders from two different market reviews in a local Preflight production build. Both transactions finalized with no error. The app's displayed actual fills matched the signer's token balance deltas on the exact market receipts.
+
+- **BTC/USD ≥ $110,000:** 5 mUSDC → **8.998830 YES**, [finalized receipt](https://explorer.solana.com/tx/2cDLr6aXipu8iRfxJ9eSJpzYAttFzEYZHMkp6LSpYuytstfX1aS8y4mGKbHHn7sPJKPZhz8ckY882NkEsK5BLeYv?cluster=devnet), slot `530551766`.
+- **SOL/USD ≥ $150:** 5 mUSDC → **10.086415 NO**, [finalized receipt](https://explorer.solana.com/tx/1BhP1u53DhejZwyM9tSzoGhD9RL1W1BnKUPLuAwCdi2uhwYVizCWa9YSyShKZJjfgez6HCUC7HUxHPW3Ngxmmkc?cluster=devnet), slot `530552195`.
+
+This is internal QA, not independent tester activity or a mainnet trade.

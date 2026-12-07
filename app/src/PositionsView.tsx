@@ -9,7 +9,7 @@ import './PositionsView.css'
 type Snapshot = Awaited<ReturnType<typeof loadPositions>>
 type ViewState = { status: 'loading' | 'error' } | { status: 'ready'; snapshot: Snapshot }
 
-export function PositionsView({ marketAddress }: { marketAddress: PublicKey | null }) {
+export function PositionsView() {
   const { connected, publicKey } = useWallet()
   const { setVisible } = useWalletModal()
   return (
@@ -19,7 +19,7 @@ export function PositionsView({ marketAddress }: { marketAddress: PublicKey | nu
         <h1 id="positions-title">My positions.</h1>
         <p>On-chain YES and NO balances for this wallet across the current and previous Preflight markets. This is not a network-wide portfolio.</p>
       </header>
-      {connected && publicKey ? <WalletPositions key={`${publicKey.toBase58()}:${marketAddress?.toBase58() ?? ''}`} owner={publicKey.toBase58()} selected={marketAddress} /> : (
+      {connected && publicKey ? <WalletPositions key={publicKey.toBase58()} owner={publicKey.toBase58()} /> : (
         <div className="position-empty panel-surface">
           <h2>Connect a devnet wallet</h2>
           <p>Positions are tied to the wallet that holds the tokens. Reconnecting or reloading a Burner Wallet may give you a new address.</p>
@@ -30,18 +30,18 @@ export function PositionsView({ marketAddress }: { marketAddress: PublicKey | nu
   )
 }
 
-function WalletPositions({ owner, selected }: { owner: string; selected: PublicKey | null }) {
+function WalletPositions({ owner }: { owner: string }) {
   const [revision, setRevision] = useState(0)
   const [state, setState] = useState<ViewState>({ status: 'loading' })
   const statusId = useId()
   useEffect(() => {
     let ignore = false
-    loadPositions(new PublicKey(owner), selected).then(
+    loadPositions(new PublicKey(owner)).then(
       (snapshot) => { if (!ignore) setState({ status: 'ready', snapshot }) },
       () => { if (!ignore) setState({ status: 'error' }) },
     )
     return () => { ignore = true }
-  }, [owner, selected, revision])
+  }, [owner, revision])
   const refresh = () => {
     setState({ status: 'loading' })
     setRevision((value) => value + 1)
