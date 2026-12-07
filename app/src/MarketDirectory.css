@@ -1,0 +1,93 @@
+.market-directory {
+  margin-block: 2rem 1rem;
+  min-width: 0;
+}
+
+.market-directory-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.market-directory h2 {
+  color: var(--ink, #f4f3f7);
+  font-size: 1.4rem;
+  letter-spacing: -.04em;
+  margin: .35rem 0;
+}
+
+.market-directory-header p,
+.market-directory-deadline,
+.market-directory-notice {
+  color: var(--muted, #a5a2af);
+  font-size: .875rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.market-directory-tag,
+.market-directory-check {
+  color: var(--muted, #a5a2af);
+  font: .7rem/1.45 var(--mono, monospace);
+  letter-spacing: .045em;
+  margin: 0;
+}
+
+.market-directory-check { margin-bottom: .65rem; }
+
+.market-directory-header button {
+  min-height: 2.5rem;
+  border: 1px solid var(--line, #3b3848);
+  background: var(--surface-2, #17151d);
+  color: var(--ink, #f4f3f7);
+  font: .75rem var(--mono, monospace);
+  padding: .55rem .8rem;
+}
+
+.market-directory-header button:not(:disabled):hover { border-color: var(--violet, #a784ff); }
+.market-directory-header button:disabled { opacity: .6; cursor: wait; }
+.market-directory :is(button, a):focus-visible { outline: 2px solid var(--violet, #a784ff); outline-offset: 3px; }
+
+.market-directory-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.market-directory-list li,
+.market-directory-notice {
+  border: 1px solid var(--line, #3b3848);
+  background: var(--surface, #121118);
+  padding: 1rem;
+}
+
+.market-directory-list li {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .55rem;
+}
+
+.market-directory-list h3 {
+  color: var(--ink, #f4f3f7);
+  font-size: 1rem;
+  line-height: 1.35;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.market-directory-list a {
+  align-self: flex-start;
+  color: var(--lime, #c8f56a);
+  font-size: .8rem;
+  margin-top: auto;
+  padding-top: .35rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useConnection, useWallet } from '@solana/wallet-adapter-react'
-import { useWalletModal } from '@solana/wallet-adapter-react-ui'
 import { createPmAmmClient, isVerifiedPreflightMarket, marketName, marketProbability, selectedMarketAddress, swapQuote, USDC_MINT } from './pmAmm'
 import { confirmedReceiptFill, reviewRefresh, type TradeQuote } from './tradeReview'
+import { getPage } from './navigation'
+import { WalletFunding } from './WalletFunding.tsx'
+import { useDevnetBalances } from './walletFunding.ts'
+import { fundingNotice, maxTradeAmount, tradeFundingCheck } from './tradeFunding'
+import { assertSwapSolBudget } from './swapSolBudget'
+import MarketDirectory from './MarketDirectory.tsx'
 import './App.css'
 
 type Market = {
@@ -34,7 +39,8 @@ function App() {
   const [activeMarketId, setActiveMarketId] = useState(markets[0].id)
   const [side, setSide] = useState<'yes' | 'no'>('yes')
   const [amount, setAmount] = useState('5')
-  const [activeTab, setActiveTab] = useState<'markets' | 'positions'>('markets')
+  const [route, setRoute] = useState(window.location.hash)
+  const page = getPage(route, window.location.search)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [reviewed, setReviewed] = useState<{ quote: TradeQuote; headline: number; side: 'yes' | 'no'; wallet?: string } | null>(null)
   const [quoteChange, setQuoteChange] = useState<{ previous: number; next: number } | null>(null)
@@ -51,8 +57,14 @@ function App() {
   const [txMessage, setTxMessage] = useState('')
   const inFlightRef = useRef(false)
   const { connection } = useConnection()
-  const { publicKey, connected, signTransaction, signAllTransactions, disconnect } = useWallet()
-  const { setVisible } = useWalletModal()
+  const { publicKey, connected, signTransaction, signAllTransactions } = useWallet()
+  const balanceState = useDevnetBalances()
+  const activeWallet = useRef<typeof publicKey>(null)
+
+  useLayoutEffect(() => {
+    activeWallet.current = connected ? publicKey : null
+    return () => { activeWallet.current = null }
+  }, [connected, publicKey])
 
   const applyLiveMarket = (account: any) => {
     setLiveMarketAccount(account)
@@ -89,6 +101,20 @@ function App() {
     return () => window.clearInterval(timer)
   }, [])
 
+  useEffect(() => {
+    const onHashChange = () => {
+      setRoute(window.location.hash)
+      setReviewOpen(false)
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  useEffect(() => {
+    if (route === '#how-it-works') document.getElementById('how-it-works')?.scrollIntoView({ block: 'start' })
+    else window.scrollTo(0, 0)
+  }, [route])
+
   const market = markets.find((item) => item.id === activeMarketId) ?? markets[0]
   const isLiveMarket = activeMarketId === markets[0].id && liveStatus === 'connected'
   const marketActive = isLiveMarket && Boolean(liveMarketEndTs && liveMarketEndTs > now) && !liveMarketResolved
@@ -100,6 +126,9 @@ function App() {
   const netAmount = numericAmount * 0.98
   const marketList = useMemo(() => markets.filter((item) => item.id !== activeMarketId), [activeMarketId])
   const amountValid = numericAmount >= 0.01 && numericAmount <= 1000
+  const funding = tradeFundingCheck(balanceState.balances, Math.round(numericAmount * 1_000_000))
+  const knownShortfall = connected && amountValid && isLiveMarket && funding.status === 'short'
+  const maxAmount = maxTradeAmount(balanceState.balances)
   const canSign = Boolean(connected && publicKey && signTransaction && signAllTransactions && marketAddress && marketActive && liveMarketMatches && resolutionAuthority && amountValid)
   const previewQuote = isLiveMarket && liveMarketAccount && amountValid ? swapQuote(liveMarketAccount, numericAmount, side) : null
   const estimatedShares = amountValid ? (previewQuote ? (previewQuote.output / 1_000_000).toFixed(2) : (netAmount / (selectedProbability / 100)).toFixed(2)) : '—'
@@ -124,14 +153,29 @@ function App() {
     setReviewOpen(true)
   }
   const matchesWallet = Boolean(reviewed?.wallet && reviewed.wallet === publicKey?.toBase58())
-  const handleWalletClick = () => { resetTxState(); if (connected) void disconnect(); else setVisible(true) }
+  const focusFunding = () => {
+    setReviewOpen(false)
+    const button = document.querySelector<HTMLButtonElement>('.wallet-funding-claim')
+    button?.focus()
+    button?.scrollIntoView({ block: 'nearest' })
+  }
   const executeTrade = async () => {
-    if (inFlightRef.current || !canSign || !reviewed || reviewed.side !== side || !matchesWallet || !marketAddress || !publicKey || !signTransaction || !signAllTransactions) return
+    if (inFlightRef.current || knownShortfall || !canSign || !reviewed || reviewed.side !== side || !matchesWallet || !marketAddress || !publicKey || !signTransaction || !signAllTransactions) return
     inFlightRef.current = true
     setTxState('pending')
     setTxMessage('Refreshing the devnet market quote…')
     try {
-      const client = createPmAmmClient(connection, { publicKey, signTransaction, signAllTransactions })
+      const client = createPmAmmClient(connection, {
+        publicKey,
+        signAllTransactions,
+        signTransaction: async (transaction) => {
+          setTxMessage('Checking the exact devnet SOL fee and token account rent…')
+          await assertSwapSolBudget(connection, transaction, publicKey)
+          if (!activeWallet.current?.equals(publicKey)) throw new Error('Wallet changed. Reopen the review before signing.')
+          setTxMessage('Waiting for wallet approval…')
+          return signTransaction(transaction)
+        },
+      })
       const account = await client.fetchMarket(marketAddress)
       if (!account) throw new Error('The devnet market is no longer available.')
       if (!isVerifiedPreflightMarket(account) || !account.authority.equals(liveMarketAccount.authority)) throw new Error('The market name, collateral, or authority no longer matches this review. Reload before signing.')
@@ -148,11 +192,15 @@ function App() {
         setTxMessage('')
         return
       }
+      setTxMessage('Checking devnet wallet balances…')
+      const currentFunding = tradeFundingCheck(await balanceState.refresh(), quote.amountInMicro)
+      if (currentFunding.status !== 'ready') throw new Error(fundingNotice(currentFunding))
       setTxMessage('Submitting the reviewed devnet trade…')
       const signature = await client.send.swap(marketAddress, side === 'yes' ? 'usdcToYes' : 'usdcToNo', quote.amountInMicro, minimum)
       setTxState('success')
       setTxMessage(signature)
       receiptSignature.current = signature
+      void balanceState.refresh()
       const outcomeMint = side === 'yes' ? account.yesMint : account.noMint
       // A late receipt may not overwrite another trade's result. Fill is bound to this signature.
       void connection.getParsedTransaction(signature, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 }).then((receipt) => {
@@ -176,52 +224,49 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="Preflight home"><span className="brand-mark"><span /></span><span>preflight</span></a>
+        <a className="brand" href="#home" aria-label="Preflight home"><span className="brand-mark"><span /></span><span>preflight</span></a>
         <nav className="main-nav" aria-label="Main navigation">
-          <button className={activeTab === 'markets' ? 'nav-link active' : 'nav-link'} onClick={() => setActiveTab('markets')}>Markets</button>
-          <button className={activeTab === 'positions' ? 'nav-link active' : 'nav-link'} onClick={() => setActiveTab('positions')}>My positions</button>
-          <button className="nav-link" onClick={() => { setActiveTab('markets'); setTimeout(() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' }), 0) }}>How it works</button>
+          <a className={page === 'markets' ? 'nav-link active' : 'nav-link'} href="#markets" aria-current={page === 'markets' ? 'page' : undefined}>Markets</a>
+          <a className="nav-link" href="#how-it-works">How it works</a>
         </nav>
-        <div className="topbar-actions"><span className="network-chip"><span className="status-dot" />Devnet · {liveStatus === 'connected' ? 'RPC live' : 'preview'}</span><button className="wallet-button" title={publicKey?.toBase58()} onClick={handleWalletClick}><span className="wallet-orb" />{connected ? `${publicKey?.toBase58().slice(0, 4)}…${publicKey?.toBase58().slice(-4)}` : 'Connect wallet'}</button></div>
+        <div className="topbar-actions"><span className="network-chip"><span className="status-dot" />Devnet · {liveStatus === 'connected' ? 'RPC live' : 'preview'}</span><WalletFunding disabled={tradeLocked} balanceState={balanceState} /></div>
       </header>
 
       <main id="top" className="page-content">
+        {page === 'home' ? (
+          <>
         <section className="intro-row">
-          <div><p className="kicker"><span className="live-line" />TRADE CLARITY · DEVNET PREVIEW</p><h1>Know the trade<br /><em>before</em> you sign.</h1><p className="intro-copy">Preflight turns prediction-market uncertainty into a clear decision: indicative price, estimated payout, resolution rule, and risk — in one view.</p></div>
+          <div><p className="kicker"><span className="live-line" />TRADE CLARITY · DEVNET PREVIEW</p><h1>Know the trade<br /><em>before</em> you sign.</h1><p className="intro-copy">Preflight turns prediction-market uncertainty into a clear decision: indicative price, estimated payout, resolution rule, and risk — in one view.</p><div className="hero-actions"><a className="hero-primary" href="#markets">Explore markets <ArrowUpRight /></a><a className="hero-secondary" href="https://github.com/ShalyX/preflight/releases/tag/hackathon-demo" target="_blank" rel="noreferrer">Watch the demo <ArrowUpRight /></a></div></div>
           <div className="intro-proof"><div className="proof-line"><span>01</span><strong>Fee-aware estimates</strong><small>Preview math includes the protocol fee</small></div><div className="proof-line"><span>02</span><strong>Clear resolution</strong><small>Know what decides the outcome</small></div><div className="proof-line"><span>03</span><strong>Solana native</strong><small>Fast, low-cost settlement</small></div></div>
         </section>
-        <div className="demo-banner"><span className="status-dot" />{liveStatus === 'connected' ? `RPC LIVE · Reading ${liveMarketName ?? 'pm-AMM market'} from devnet. Wallet signing remains opt-in.` : !marketAddress ? 'Invalid market address. Open one canonical devnet PDA with ?market=…' : liveStatus === 'loading' ? 'Reading the devnet market…' : 'DEMO DATA · The selected market could not be loaded. Signing is disabled.'}</div>
-
-        {activeTab === 'positions' ? (
-          <section className="positions-view panel-surface"><div className="section-heading"><div><p className="section-kicker">PORTFOLIO PREVIEW</p><h2>Your positions</h2></div><span className="muted-label">{connected ? 'Wallet connected' : 'Preview state'}</span></div><div className="empty-position"><div className="empty-glyph">{connected ? '◎' : '⌁'}</div><h3>{connected ? 'No positions for this wallet yet' : 'Your portfolio is private by default'}</h3><p>{connected ? 'Live wallet positions appear here after the signing integration is connected.' : 'Connect your wallet to inspect cost basis, current value, and the price you can actually exit at.'}</p><button className="button primary" onClick={() => connected ? setActiveTab('markets') : setVisible(true)}>{connected ? 'Explore markets' : 'Connect wallet'} <ArrowUpRight /></button></div></section>
+            <section className="confidence-strip" id="how-it-works"><div className="strip-number">01</div><div><p className="section-kicker">THE PRE-FLIGHT CHECK</p><h2>Three questions before every signature.</h2></div><div className="check-item"><span>01</span><strong>What will I pay?</strong><small>Estimated effective price, with fees included.</small></div><div className="check-item"><span>02</span><strong>What can I receive?</strong><small>Estimated shares, minimum output, and conditional payout.</small></div><div className="check-item"><span>03</span><strong>How does it resolve?</strong><small>Stated rule, resolution authority, and close time.</small></div></section>
+          </>
         ) : (
           <>
+            <section className="markets-heading" id="markets">
+              <p className="section-kicker">SOLANA DEVNET · MARKET WORKSPACE</p>
+              <h1>Explore markets.</h1>
+              <p>Inspect the quote, minimum shares, and settlement rule before you sign.</p>
+            </section>
+        <div className="demo-banner"><span className="status-dot" />{liveStatus === 'connected' ? `RPC LIVE · Reading ${liveMarketName ?? 'pm-AMM market'} from devnet. Wallet signing remains opt-in.` : !marketAddress ? 'Invalid market address. Open one canonical devnet PDA with ?market=…' : liveStatus === 'loading' ? 'Reading the devnet market…' : 'DEMO DATA · The selected market could not be loaded. Signing is disabled.'}</div>
+
             <section className="workspace-grid">
               <div className="market-column"><div className="section-heading"><div><p className="section-kicker">MARKET BOARD</p><h2>Trade what you can explain.</h2></div><span className="muted-label">{markets.length} demo markets</span></div><div className="market-list">
                 <button className={`featured-market accent-${market.accent}`} onClick={() => document.querySelector('.trade-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><div className="market-card-top"><span className="market-eyebrow">{isLiveMarket ? 'SOL / USD · DEVNET' : market.eyebrow}</span><span className="live-badge"><span className="status-dot" />{isLiveMarket ? 'RPC market' : 'Demo market'}</span></div><div className="featured-main"><div><h3>{displayTitle}</h3><p>{displaySubtitle}</p></div><div className="probability"><span>YES</span><strong>{displayedProbability.toFixed(1)}%</strong><div className="probability-track"><span style={{ width: `${displayedProbability}%` }} /></div></div></div><div className="featured-footer"><span>{isLiveMarket ? 'On-chain close' : 'Demo close'} <strong>{displayClose}</strong></span><span>{isLiveMarket ? 'RPC state' : 'Liquidity'} <strong>{isLiveMarket ? (marketActive ? 'Active' : 'Closed') : market.liquidity}</strong></span><span>{isLiveMarket ? 'Market' : 'Volume'} <strong>{isLiveMarket ? (liveMarketName ?? 'pm-AMM') : market.volume}</strong></span><span className="open-link">Inspect trade <ArrowUpRight /></span></div></button>
                 <div className="market-stack">{marketList.map((item) => <button className="market-row" disabled={tradeLocked} key={item.id} onClick={() => { resetTxState(); setActiveMarketId(item.id) }}><div className={`mini-signal accent-${item.accent}`} /><div className="market-row-title"><span>{item.eyebrow}</span><strong>{item.title}</strong></div><div className="row-prob"><span>YES</span><strong>{item.probability}%</strong></div><div className="row-close">{item.closes}<small>to close</small></div><ArrowUpRight /></button>)}</div>
               </div></div>
 
-              <aside className="trade-panel panel-surface"><div className="panel-label-row"><span className="section-kicker">INDICATIVE QUOTE</span><span className="shield-label">◈ {isLiveMarket ? 'RPC read' : 'Preview only'}</span></div><h2>{displayTitle}</h2><div className="price-readout"><div><span className="tiny-label">{isLiveMarket ? 'RPC YES PRICE' : 'DEMO YES PRICE'}</span><strong>{displayedProbability.toFixed(2)}¢</strong></div><div className="price-change">{isLiveMarket ? 'RPC' : '+2.8%'}<small>{isLiveMarket ? 'devnet read' : 'demo change'}</small></div></div><div className="choice-toggle"><button disabled={tradeLocked} aria-pressed={side === 'yes'} className={side === 'yes' ? 'choice active yes' : 'choice'} onClick={() => { resetTxState(); setSide('yes') }}><span>YES</span><strong>{displayedProbability.toFixed(1)}¢</strong></button><button disabled={tradeLocked} aria-pressed={side === 'no'} className={side === 'no' ? 'choice active no' : 'choice'} onClick={() => { resetTxState(); setSide('no') }}><span>NO</span><strong>{(100 - displayedProbability).toFixed(1)}¢</strong></button></div><label className="amount-label" htmlFor="amount">I want to spend <span>mUSDC</span></label><div className="amount-field"><input disabled={tradeLocked} id="amount" type="text" inputMode="decimal" min="0.01" max="1000" step="0.01" aria-invalid={!amountValid} aria-describedby={amountValid ? undefined : 'amount-error'} value={amount} onChange={(event) => { const next = event.target.value; if (/^\d*(\.\d{0,2})?$/.test(next)) { resetTxState(); setAmount(next) } }} /><span>mUSDC</span><button disabled={tradeLocked} onClick={() => { resetTxState(); setAmount('1000') }}>MAX</button></div>{!amountValid && <p id="amount-error" className="input-error">Enter an amount between 0.01 and 1,000 mUSDC.</p>}<div className="quote-breakdown"><div><span>Indicative shares</span><strong>{estimatedShares} {side.toUpperCase()}</strong></div><div><span>Indicative payout</span><strong>{potentialPayout} mUSDC</strong></div><div><span>Protocol fee</span><strong>2% included</strong></div><div><span>Resolution rule</span><strong className="resolution-value">{displayResolutionRule}</strong></div><div><span>Settlement</span><strong className="resolution-value">{displayResolutionFeed}</strong></div>{resolutionAuthority && <div><span>On-chain authority</span><strong title={resolutionAuthority}>{resolutionAuthority.slice(0, 8)}…{resolutionAuthority.slice(-8)}</strong></div>}</div><button className="review-button" disabled={!amountValid || tradeLocked} onClick={openReview}>Review trade <ArrowUpRight /></button><p className="panel-footnote">{isLiveMarket ? (marketActive ? 'Live market read · final quote refreshes before signing' : 'This RPC market is closed · signing is disabled') : 'Preview state · select the RPC market for devnet signing'}</p>
-                {isLiveMarket && connected && publicKey && (
-                  <details className="devnet-funding">
-                    <summary>Fund this devnet wallet</summary>
-                    <code>{publicKey.toBase58()}</code>
-                    <p>Copy this public address. Use devnet funds only.</p>
-                    <a href="https://faucet.solana.com/" target="_blank" rel="noreferrer">Solana Faucet (devnet SOL)</a>
-                    {' · '}
-                    <a href="https://pm-amm-devnet.vercel.app/" target="_blank" rel="noreferrer">PREDICT devnet faucet (mUSDC)</a>
-                  </details>
-                )}
+              <aside className="trade-panel panel-surface"><div className="panel-label-row"><span className="section-kicker">INDICATIVE QUOTE</span><span className="shield-label">◈ {isLiveMarket ? 'RPC read' : 'Preview only'}</span></div><h2>{displayTitle}</h2><div className="price-readout"><div><span className="tiny-label">{isLiveMarket ? 'RPC YES PRICE' : 'DEMO YES PRICE'}</span><strong>{displayedProbability.toFixed(2)}¢</strong></div><div className="price-change">{isLiveMarket ? 'RPC' : '+2.8%'}<small>{isLiveMarket ? 'devnet read' : 'demo change'}</small></div></div><div className="choice-toggle"><button disabled={tradeLocked} aria-pressed={side === 'yes'} className={side === 'yes' ? 'choice active yes' : 'choice'} onClick={() => { resetTxState(); setSide('yes') }}><span>YES</span><strong>{displayedProbability.toFixed(1)}¢</strong></button><button disabled={tradeLocked} aria-pressed={side === 'no'} className={side === 'no' ? 'choice active no' : 'choice'} onClick={() => { resetTxState(); setSide('no') }}><span>NO</span><strong>{(100 - displayedProbability).toFixed(1)}¢</strong></button></div><label className="amount-label" htmlFor="amount">I want to spend <span>mUSDC</span></label><div className="amount-field"><input disabled={tradeLocked} id="amount" type="text" inputMode="decimal" min="0.01" max="1000" step="0.01" aria-invalid={!amountValid} aria-describedby={amountValid ? undefined : 'amount-error'} value={amount} onChange={(event) => { const next = event.target.value; if (/^\d*(\.\d{0,2})?$/.test(next)) { resetTxState(); setAmount(next) } }} /><span>mUSDC</span><button disabled={tradeLocked || !isLiveMarket || maxAmount === null} title={maxAmount === null ? 'Connect and fund a devnet wallet to use Max' : 'Use available mUSDC, up to the order limit'} onClick={() => { if (maxAmount !== null) { resetTxState(); setAmount(maxAmount) } }}>MAX</button></div>{!amountValid && <p id="amount-error" className="input-error">Enter an amount between 0.01 and 1,000 mUSDC.</p>}{knownShortfall && <div className="trade-funding-warning" role="status"><p>{fundingNotice(funding)}</p><button type="button" onClick={focusFunding}>Go to wallet funding ↑</button></div>}<div className="quote-breakdown"><div><span>Indicative shares</span><strong>{estimatedShares} {side.toUpperCase()}</strong></div><div><span>Indicative payout</span><strong>{potentialPayout} mUSDC</strong></div><div><span>Protocol fee</span><strong>2% included</strong></div><div><span>Resolution rule</span><strong className="resolution-value">{displayResolutionRule}</strong></div><div><span>Settlement</span><strong className="resolution-value">{displayResolutionFeed}</strong></div>{resolutionAuthority && <div><span>On-chain authority</span><strong title={resolutionAuthority}>{resolutionAuthority.slice(0, 8)}…{resolutionAuthority.slice(-8)}</strong></div>}</div><button className="review-button" disabled={!amountValid || tradeLocked} onClick={openReview}>Review trade <ArrowUpRight /></button><p className="panel-footnote">{isLiveMarket ? (marketActive ? 'Live market read · final quote refreshes before signing' : 'This RPC market is closed · signing is disabled') : 'Preview state · select the RPC market for devnet signing'}</p>
               </aside>
             </section>
-            <section className="confidence-strip" id="how-it-works"><div className="strip-number">01</div><div><p className="section-kicker">THE PRE-FLIGHT CHECK</p><h2>Three questions before every signature.</h2></div><div className="check-item"><span>01</span><strong>What will I pay?</strong><small>Executable price, not a midpoint.</small></div><div className="check-item"><span>02</span><strong>What can I receive?</strong><small>Shares, payout, and exit value.</small></div><div className="check-item"><span>03</span><strong>How does it resolve?</strong><small>Rule, feed, and close time.</small></div></section>
+
+            <MarketDirectory excludedMarketAddress={marketAddress} />
           </>
         )}
         <footer className="footer"><span>PRE-FLIGHT FOR PREDICTION MARKETS</span><span>Built on Solana · Powered by PREDICT pm-AMM</span><span>Preview / devnet</span></footer>
       </main>
 
-      {reviewOpen && <div className="modal-backdrop" role="presentation" onClick={() => { if (!tradeLocked) setReviewOpen(false) }}><div className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title" onClick={(event) => event.stopPropagation()}><button className="close-modal" disabled={tradeLocked} onClick={() => setReviewOpen(false)} aria-label="Close review">×</button><p className="section-kicker">FINAL CHECK · DEVNET</p><h2 id="review-title">Review your trade.</h2><p className="modal-copy">The market account and quote are refreshed immediately before signing.</p><div className="modal-summary"><span>{side.toUpperCase()} on {displayTitle}</span><strong>{amount} mUSDC</strong>{reviewed && reviewed.quote.output > 0 ? <div className="review-metrics"><small>{reviewed.side.toUpperCase()} headline price <b>{reviewed.headline.toFixed(2)}¢</b></small><small>Est. effective price <b>{(100 * reviewed.quote.amountInMicro / reviewed.quote.output).toFixed(2)}¢</b></small><small>Est. shares <b>{(reviewed.quote.output / 1e6).toFixed(4)}</b></small><small>Est. payout if right <b>{(reviewed.quote.output / 1e6).toFixed(4)} mUSDC</b></small><small>Minimum shares if filled <b>{(reviewed.quote.minOutputMicro / 1e6).toFixed(6)}</b></small><small>Protocol fee <b>2% included</b></small></div> : <small>Indicative: ≈ {estimatedShares} shares · payout ≈ {potentialPayout} mUSDC</small>}</div><div className="modal-warning"><span>!</span><p>Resolution rule: {displayResolutionRule}. {isLiveMarket ? `Target market: ${liveMarketName ?? 'pm-AMM market'} · ${marketActive ? 'active' : 'closed'}.` : 'This is preview data; only the RPC market can sign.'}</p></div>{resolutionAuthority && marketAddress && <p className="modal-footnote" style={{ overflowWrap: 'anywhere' }}>Manual resolution; no oracle enforces the stated rule.<br />On-chain authority: <a href={`https://explorer.solana.com/address/${resolutionAuthority}?cluster=devnet`} target="_blank" rel="noreferrer">{resolutionAuthority}</a><br />Market PDA: {marketAddress.toBase58()}</p>}{quoteChange && txState !== 'success' && <p className="tx-error" role="status">Quote worsened. No wallet request was sent. The new estimate ({(Math.floor(quoteChange.next) / 1e6).toFixed(6)}) is below your previous minimum ({(quoteChange.previous / 1e6).toFixed(6)}). Review the new minimum above before signing.</p>}{txState === 'pending' && <p className="modal-footnote" role="status">{txMessage}</p>}{txState === 'success' && <p className="tx-success">{fill ? <>Actual fill: {fill.spent} mUSDC spent · {fill.received} {side.toUpperCase()} received.</> : 'Trade confirmed. See the receipt for the actual fill.'}</p>}{txState === 'success' && <p className="tx-success">Confirmed: <a href={`https://explorer.solana.com/tx/${txMessage}?cluster=devnet`} target="_blank" rel="noreferrer">view transaction ↗</a></p>}{txState === 'error' && <p className="tx-error">{txMessage}</p>}<button className="review-button" disabled={!canSign || !matchesWallet || txState === 'pending' || txState === 'success'} onClick={() => void executeTrade()}>{txState === 'pending' ? 'Working…' : txState === 'success' ? 'Trade confirmed' : !connected ? 'Connect wallet first' : !isLiveMarket ? 'Select RPC market' : !marketActive ? 'Market is closed' : !liveMarketMatches ? 'Market does not match' : !matchesWallet ? 'Reopen review for this wallet' : quoteChange ? 'Accept updated quote and sign' : 'Sign on devnet'} <ArrowUpRight /></button><p className="modal-footnote">The transaction keeps your reviewed minimum. If the latest estimate falls below it, you must approve a new quote before the wallet opens.</p></div></div>}
+      {reviewOpen && <div className="modal-backdrop" role="presentation" onClick={() => { if (!tradeLocked) setReviewOpen(false) }}><div className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title" onClick={(event) => event.stopPropagation()}><button className="close-modal" disabled={tradeLocked} onClick={() => setReviewOpen(false)} aria-label="Close review">×</button><p className="section-kicker">FINAL CHECK · DEVNET</p><h2 id="review-title">Review your trade.</h2><p className="modal-copy">The market account and quote are refreshed immediately before signing.</p><div className="modal-summary"><span>{side.toUpperCase()} on {displayTitle}</span><strong>{amount} mUSDC</strong>{reviewed && reviewed.quote.output > 0 ? <div className="review-metrics"><small>{reviewed.side.toUpperCase()} headline price <b>{reviewed.headline.toFixed(2)}¢</b></small><small>Est. effective price <b>{(100 * reviewed.quote.amountInMicro / reviewed.quote.output).toFixed(2)}¢</b></small><small>Est. shares <b>{(reviewed.quote.output / 1e6).toFixed(4)}</b></small><small>Est. payout if right <b>{(reviewed.quote.output / 1e6).toFixed(4)} mUSDC</b></small><small>Minimum shares if filled <b>{(reviewed.quote.minOutputMicro / 1e6).toFixed(6)}</b></small><small>Protocol fee <b>2% included</b></small></div> : <small>Indicative: ≈ {estimatedShares} shares · payout ≈ {potentialPayout} mUSDC</small>}</div><div className="modal-warning"><span>!</span><p>Resolution rule: {displayResolutionRule}. {isLiveMarket ? `Target market: ${liveMarketName ?? 'pm-AMM market'} · ${marketActive ? 'active' : 'closed'}.` : 'This is preview data; only the RPC market can sign.'}</p></div>{resolutionAuthority && marketAddress && <p className="modal-footnote" style={{ overflowWrap: 'anywhere' }}>Manual resolution; no oracle enforces the stated rule.<br />On-chain authority: <a href={`https://explorer.solana.com/address/${resolutionAuthority}?cluster=devnet`} target="_blank" rel="noreferrer">{resolutionAuthority}</a><br />Market PDA: {marketAddress.toBase58()}</p>}{quoteChange && txState !== 'success' && <p className="tx-error" role="status">Quote worsened. No wallet request was sent. The new estimate ({(Math.floor(quoteChange.next) / 1e6).toFixed(6)}) is below your previous minimum ({(quoteChange.previous / 1e6).toFixed(6)}). Review the new minimum above before signing.</p>}{txState === 'pending' && <p className="modal-footnote" role="status">{txMessage}</p>}{txState === 'success' && <p className="tx-success">{fill ? <>Actual fill: {fill.spent} mUSDC spent · {fill.received} {side.toUpperCase()} received.</> : 'Trade confirmed. See the receipt for the actual fill.'}</p>}{txState === 'success' && <p className="tx-success">Confirmed: <a href={`https://explorer.solana.com/tx/${txMessage}?cluster=devnet`} target="_blank" rel="noreferrer">view transaction ↗</a></p>}{txState === 'error' && <p className="tx-error">{txMessage}</p>}{knownShortfall && !tradeLocked && txState !== 'success' && <div className="trade-funding-warning" role="status"><p>{fundingNotice(funding)}</p><button type="button" onClick={focusFunding}>Go to wallet funding ↑</button></div>}<button className="review-button" disabled={!canSign || knownShortfall || !matchesWallet || txState === 'pending' || txState === 'success'} onClick={() => void executeTrade()}>{txState === 'pending' ? 'Working…' : txState === 'success' ? 'Trade confirmed' : !connected ? 'Connect wallet first' : !isLiveMarket ? 'Select RPC market' : !marketActive ? 'Market is closed' : !liveMarketMatches ? 'Market does not match' : !matchesWallet ? 'Reopen review for this wallet' : knownShortfall ? 'Insufficient devnet balance' : quoteChange ? 'Accept updated quote and sign' : 'Sign on devnet'} <ArrowUpRight /></button><p className="modal-footnote">The transaction keeps your reviewed minimum. If the latest estimate falls below it, you must approve a new quote before the wallet opens.</p></div></div>}
     </div>
   )
 }

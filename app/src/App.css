@@ -27,3 +27,15 @@
 .review-metrics { display:grid; gap:5px; margin-top:7px; }
 .review-metrics small { display:flex; justify-content:space-between; gap:12px; }
 .review-metrics b { color:var(--text, #f3f2f5); white-space:nowrap; }
+.hero-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:26px; }
+.hero-primary, .hero-secondary { display:inline-flex; align-items:center; gap:13px; padding:13px 18px; font-weight:650; font-size:13px; text-decoration:none; }
+.hero-primary { background:var(--lime); color:#171b13; }
+.hero-secondary { border:1px solid var(--line); color:inherit; }
+.hero-primary:hover, .hero-secondary:hover { filter:brightness(1.13); }
+.markets-heading { margin-bottom:24px; }
+.markets-heading h1 { margin:9px 0; font-size:clamp(36px,7vw,63px); letter-spacing:-.065em; line-height:1; }
+.markets-heading > p:last-child { color:var(--muted); max-width:42rem; }
+#how-it-works { scroll-margin-top:105px; }
+.trade-funding-warning { padding:10px 12px; margin:12px 0; border:1px solid #795742; background:#2b1e19; color:#ffd1b3; font-size:12px; }
+.trade-funding-warning p { margin:0 0 5px; }
+.trade-funding-warning button { padding:0; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; cursor:pointer; }

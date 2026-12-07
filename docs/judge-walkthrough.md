@@ -11,9 +11,9 @@ The core action is a real PREDICT pm-AMM trade on Solana devnet. The frontend re
 ## What should a judge verify?
 
 1. [Start the app](../README.md#run-locally) and open [the current judge fixture](http://127.0.0.1:5173/?market=GRe16PTzXSzFU8nWX3k1CJgR59H6frjTwwrTsBqk7tM7). It closes on **Dec 20, 2026 at 20:24:15 UTC**. Look for `RPC market` and `Active`; the other cards are previews.
-2. Connect a disposable devnet Phantom wallet or choose `Burner Wallet`. Expand `Fund this devnet wallet` and copy its **public** address. Keep the tab open: the burner is in-memory and may get a new address on reload. Never use it for real funds.
+2. Connect a disposable devnet Phantom wallet or choose `Burner Wallet`. Open the wallet dropdown in the header for balances and to copy its **public** address. Keep the tab open: the burner is in-memory and may get a new address on reload. Never use it for real funds.
 3. Get devnet SOL at [Solana Faucet](https://faucet.solana.com/) and select **Devnet**. If it declines or is rate-limited, transfer at least 0.05 **devnet** SOL from an already-funded disposable wallet. Never send mainnet SOL.
-4. Get mock collateral from the [PREDICT devnet app](https://pm-amm-devnet.vercel.app/) or use the same official faucet endpoint with the public address (Bash, Git Bash or WSL):
+4. Click **Claim faucet** in the Preflight header to request mock collateral. If the official faucet reports a cap, the app shows the response without claiming funds arrived. For CLI testing, the same official endpoint accepts the public address (Bash, Git Bash or WSL):
 
    ```bash
    curl --fail-with-body https://pm-amm-devnet.vercel.app/api/faucet \
