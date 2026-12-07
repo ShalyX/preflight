@@ -1,0 +1,18 @@
+.positions-page { min-height:55vh; }
+.position-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:25px 0 8px; }
+.position-toolbar a, .position-list a { color:var(--lime); font-size:12px; }
+.position-action { border:1px solid var(--line); background:#1b1924; color:var(--lime); font:inherit; font-size:12px; padding:9px 13px; cursor:pointer; }
+.position-action:disabled { opacity:.55; cursor:wait; }
+.position-status { color:var(--muted); font-size:12px; margin-bottom:20px; }
+.position-empty { padding:26px; max-width:650px; }
+.position-empty h2 { margin-top:0; }
+.position-empty > p { color:var(--muted); margin-bottom:22px; }
+.position-list { display:grid; gap:12px; list-style:none; margin:0; padding:0; }
+.position-list li { display:grid; grid-template-columns:minmax(0, 1fr) minmax(190px, .65fr); align-items:center; gap:24px; padding:22px; }
+.position-list h2 { font-size:20px; overflow-wrap:anywhere; line-height:1.25; margin:8px 0 10px; }
+.position-numbers { margin:0; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.position-numbers > div { min-width:0; background:#171621; border:1px solid var(--line); padding:10px 12px; }
+.position-numbers dt { color:var(--muted); font-size:11px; }
+.position-numbers dd { margin:6px 0 0; overflow-wrap:anywhere; font:600 16px var(--mono); }
+.position-numbers > div:first-child dd { color:var(--lime); }
+@media(max-width:600px) { .position-list li { grid-template-columns:1fr; gap:14px; padding:16px; } }

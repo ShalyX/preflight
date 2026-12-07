@@ -24,6 +24,7 @@ The core action is a real PREDICT pm-AMM trade on Solana devnet. The frontend re
    A successful response returns a devnet transaction signature. `sol: 0` means the faucet supplied mUSDC only; step 3 still applies. If the mUSDC faucet limits you, use an existing funded devnet wallet or transfer at least 5 mUSDC of mint `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` from one.
 5. Select **YES**, enter **5 mUSDC**, and click **Review trade**. Read the stated threshold, full on-chain authority and market address. This market is **manually resolved**; the program does not enforce the threshold with an oracle.
 6. Click **Sign on devnet** and follow the confirmed Explorer link. The estimate after refresh is a new quote, not the actual fill. Use the receipt's token balance changes to check the fill.
+7. Open **My positions** with the same wallet connected. It reads actual on-chain YES and NO holdings for tracked Preflight markets, including previous fixtures. The page does not scan all Solana markets or calculate P&L.
 
 ### Replace an expired fixture
 
@@ -72,7 +73,7 @@ The browser path was also exercised against the six-hour fixture:
 - The public RPC faucet can be unavailable or rate-limited.
 - Burner Wallet is included only for isolated devnet testing; it is not a production wallet and must never receive real funds.
 - Resolution is authority-driven in the current pm-AMM integration; the UI does not claim an oracle feed that it does not actually read.
-- The positions view is a prepared surface; a complete position indexer is outside this narrow MVP.
+- My Positions is a scoped, read-only holdings view; network-wide tracking and redemption are outside this MVP.
 
 ## Why the product is more than a mock
 

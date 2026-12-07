@@ -8,6 +8,7 @@ import { useDevnetBalances } from './walletFunding.ts'
 import { fundingNotice, maxTradeAmount, tradeFundingCheck } from './tradeFunding'
 import { assertSwapSolBudget } from './swapSolBudget'
 import MarketDirectory from './MarketDirectory.tsx'
+import { PositionsView } from './PositionsView.tsx'
 import './App.css'
 
 type Market = {
@@ -227,13 +228,14 @@ function App() {
         <a className="brand" href="#home" aria-label="Preflight home"><span className="brand-mark"><span /></span><span>preflight</span></a>
         <nav className="main-nav" aria-label="Main navigation">
           <a className={page === 'markets' ? 'nav-link active' : 'nav-link'} href="#markets" aria-current={page === 'markets' ? 'page' : undefined}>Markets</a>
+          <a className={page === 'positions' ? 'nav-link active' : 'nav-link'} href="#positions" aria-current={page === 'positions' ? 'page' : undefined}>My positions</a>
           <a className="nav-link" href="#how-it-works">How it works</a>
         </nav>
         <div className="topbar-actions"><span className="network-chip"><span className="status-dot" />Devnet · {liveStatus === 'connected' ? 'RPC live' : 'preview'}</span><WalletFunding disabled={tradeLocked} balanceState={balanceState} /></div>
       </header>
 
       <main id="top" className="page-content">
-        {page === 'home' ? (
+        {page === 'positions' ? <PositionsView marketAddress={marketAddress} /> : page === 'home' ? (
           <>
         <section className="intro-row">
           <div><p className="kicker"><span className="live-line" />TRADE CLARITY · DEVNET PREVIEW</p><h1>Know the trade<br /><em>before</em> you sign.</h1><p className="intro-copy">Preflight turns prediction-market uncertainty into a clear decision: indicative price, estimated payout, resolution rule, and risk — in one view.</p><div className="hero-actions"><a className="hero-primary" href="#markets">Explore markets <ArrowUpRight /></a><a className="hero-secondary" href="https://github.com/ShalyX/preflight/releases/tag/hackathon-demo" target="_blank" rel="noreferrer">Watch the demo <ArrowUpRight /></a></div></div>
