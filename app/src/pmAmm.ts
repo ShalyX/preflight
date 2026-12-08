@@ -7,8 +7,9 @@ export const RPC_URL = 'https://api.devnet.solana.com'
 export const PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y')
 export const USDC_MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
 const deadlineAuthority = new PublicKey('8EJdrvnfQiCpEELtAcLEX19Gdvkj2Db47egQH3SChYtn')
+const deadlineRule = 'YES if the linked GitHub item is closed at the on-chain deadline; NO if it is open. Later changes do not count.'
 
-export type TradableMarket = { address: PublicKey; authority: PublicKey; expectedName: string; title: string; issue: string; sourceUrl: string }
+export type TradableMarket = { address: PublicKey; authority: PublicKey; expectedName: string; title: string; label: string; sourceUrl: string; rule: string }
 
 export const TRADABLE_MARKETS: readonly TradableMarket[] = [
   {
@@ -16,24 +17,54 @@ export const TRADABLE_MARKETS: readonly TradableMarket[] = [
     authority: deadlineAuthority,
     expectedName: 'deadline:xShadowxIQ/deadline-markets#2',
     title: 'Will Deadline’s dispute-protected resolution issue close?',
-    issue: 'Deadline #2',
+    label: 'Deadline #2',
     sourceUrl: 'https://github.com/xShadowxIQ/deadline-markets/issues/2',
+    rule: deadlineRule,
   },
   {
     address: new PublicKey('6uBSAd3EGoRmFF1FjR1hG1tagXcAPYPT57sXM5SHh8pf'),
     authority: deadlineAuthority,
     expectedName: 'deadline:sparkfun-labs/pm-amm#12',
     title: 'Will PREDICT’s liquidity compute-limit issue close?',
-    issue: 'PREDICT pm-AMM #12',
+    label: 'PREDICT pm-AMM #12',
     sourceUrl: 'https://github.com/sparkfun-labs/pm-amm/issues/12',
+    rule: deadlineRule,
   },
   {
     address: new PublicKey('BG9ow8DBNrzuoh6kBuzccguxp5bZPuwDnN2dPFJMY3NZ'),
     authority: deadlineAuthority,
     expectedName: 'deadline:solana-foundation/solana-improvement-documents#747',
     title: 'Will Solana SIMD #747 close?',
-    issue: 'Solana SIMD #747',
+    label: 'Solana SIMD #747',
     sourceUrl: 'https://github.com/solana-foundation/solana-improvement-documents/issues/747',
+    rule: deadlineRule,
+  },
+  {
+    address: new PublicKey('PWb2FV14mJAF9YnKkmpNHfko19vCAgh8eyqVDi8fodK'),
+    authority: new PublicKey('42iuN6HVJi7iwiNKQbc2EDjdvwuyG9K1eQ6THV1r4avH'),
+    expectedName: 'Fed target range upper bound <= 3.75% after Dec 2026 FOMC',
+    title: 'Will the Fed’s target range top out at 3.75% or less?',
+    label: 'MACRO · DECEMBER FOMC',
+    sourceUrl: 'https://www.federalreserve.gov/newsevents/2026-December.htm',
+    rule: 'YES if the upper bound of the federal funds target range after the December 2026 FOMC meeting is 3.75% or lower.',
+  },
+  {
+    address: new PublicKey('3dvdFQWxdGscAx2YTFTXDJWcxXPyy62cAqC8P4pCfKXL'),
+    authority: new PublicKey('8idKY3C8hM5o6ufRB2wAujmjUvT2aEL4rxvFb3tuNWHm'),
+    expectedName: 'Will SOL trade above $75 on Coinbase at noon UTC, Dec 20?',
+    title: 'Will SOL trade above $75 at noon UTC on Dec 20?',
+    label: 'CRYPTO · COINBASE SOL/USD',
+    sourceUrl: 'https://www.coinbase.com/advanced-trade/spot/SOL-USD',
+    rule: 'YES if SOL trades strictly above $75 on Coinbase at 12:00 UTC on December 20, 2026.',
+  },
+  {
+    address: new PublicKey('DU7dWxdYWsy91jXpRRW3sZE2hH2TQV1uXkthRAHXwjjg'),
+    authority: new PublicKey('3KvusA9V7gERt1XPtw9gSvKr3SZmnQLFUS9xYT4zAru1'),
+    expectedName: 'Super Bowl LXI goes to overtime?',
+    title: 'Will Super Bowl LXI go to overtime?',
+    label: 'SPORTS · NFL',
+    sourceUrl: 'https://www.nfl.com/super-bowl/event-info',
+    rule: 'YES if Super Bowl LXI goes to overtime. NO if the game ends in regulation.',
   },
 ]
 
@@ -102,8 +133,6 @@ export function marketTradeTerms(address: PublicKey | null, account: Pick<Market
   if (!account.yesMint.equals(deriveYesMint(PROGRAM_ID, address)) || !account.noMint.equals(deriveNoMint(PROGRAM_ID, address))) return null
   return listed
 }
-
-export const DEADLINE_RULE = 'YES if the linked GitHub item is closed at the on-chain deadline; NO if it is open. Later changes do not count.'
 
 export function isOpenMarket(account: MarketAccount, now: number) {
   return account.endTs.toNumber() > now && !account.resolved && account.winningSide === 0

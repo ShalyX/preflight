@@ -10,7 +10,7 @@ The core action is a real PREDICT pm-AMM trade on Solana devnet. The frontend re
 
 ## What should a judge verify?
 
-1. Open [Preflight Markets](https://shalyx.github.io/preflight/#markets) or [run locally](../README.md#run-locally). Choose an open row on the **Market Board**. The existing [Deadline markets](https://xshadowxiq.github.io/deadline-markets/markets.json) are read directly from Solana devnet; there is no preview board or read-only directory.
+1. Open [Preflight Markets](https://shalyx.github.io/preflight/#markets) or [run locally](../README.md#run-locally). Choose an open row on the **Market Board**. Existing PREDICT market accounts are read directly from Solana devnet; there is no preview board or read-only directory.
 2. Connect a disposable devnet Phantom wallet or choose `Burner Wallet`. Open the wallet dropdown in the header for balances and to copy its **public** address. Keep the tab open: the burner is in-memory and may get a new address on reload. Never use it for real funds.
 3. Get devnet SOL at [Solana Faucet](https://faucet.solana.com/) and select **Devnet**. If it declines or is rate-limited, transfer at least 0.05 **devnet** SOL from an already-funded disposable wallet. Never send mainnet SOL.
 4. Click **Claim faucet** in the Preflight header to request mock collateral. If the official faucet reports a cap, the app shows the response without claiming funds arrived. For CLI testing, the same official endpoint accepts the public address (Bash, Git Bash or WSL):
@@ -22,7 +22,7 @@ The core action is a real PREDICT pm-AMM trade on Solana devnet. The frontend re
    ```
 
    A successful response returns a devnet transaction signature. `sol: 0` means the faucet supplied mUSDC only; step 3 still applies. If the mUSDC faucet limits you, use an existing funded devnet wallet or transfer at least 5 mUSDC of mint `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ` from one.
-5. Select **YES** or **NO**, enter **5 mUSDC**, and click **Review trade**. Check the linked GitHub item, exact on-chain deadline, full authority and market address. YES means the linked item is closed at the deadline. The authority resolves manually; the program does not enforce GitHub’s state with an oracle.
+5. Select **YES** or **NO**, enter **5 mUSDC**, and click **Review trade**. Check the stated condition, reference link, exact on-chain deadline, full authority and market address. For a Deadline market, YES means the linked GitHub item was closed at the deadline. The displayed authority resolves the outcome manually; the program does not enforce the stated rule with an oracle.
 6. Click **Sign on devnet** and follow the confirmed Explorer link. The estimate after refresh is a new quote, not the actual fill. Use the receipt's token balance changes to check the fill.
 7. Open **My positions** with the same wallet connected. It reads actual on-chain YES and NO holdings for tracked Preflight markets, including previous fixtures. The page does not scan all Solana markets or calculate P&L.
 

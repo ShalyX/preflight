@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PublicKey, type Connection } from '@solana/web3.js'
 import { BN } from '@anchor-lang/core'
 import { deriveMarketPda, deriveMarketVault, deriveNoMint, deriveYesMint } from '@pm-amm/sdk'
-import { DEMO_MARKET_PDA, isVerifiedPreflightMarket, marketTradeTerms, PROGRAM_ID, selectedMarketAddress, USDC_MINT } from './pmAmm'
+import { DEMO_MARKET_PDA, isVerifiedPreflightMarket, marketTradeTerms, PROGRAM_ID, selectedMarketAddress, TRADABLE_MARKETS, USDC_MINT } from './pmAmm'
 
 it('selects exactly one canonical devnet market address, without silent fallback', () => {
   const key = PublicKey.unique().toBase58()
@@ -46,7 +46,7 @@ it('matches an explicitly configured market by address, exact title, mint and au
   const address = deriveMarketPda(PROGRAM_ID, marketId)
   const authority = PublicKey.unique()
   const expectedName = 'Preflight BTC/USD ≥ $110000 2026-12-07T17:30'
-  const market = { address, authority, expectedName, title: 'Example', issue: 'Example issue', sourceUrl: 'https://example.com' }
+  const market = { address, authority, expectedName, title: 'Example', label: 'Example issue', sourceUrl: 'https://example.com', rule: 'Example condition' }
   const valid = { ...account(expectedName), authority, marketId, vault: deriveMarketVault(PROGRAM_ID, address), yesMint: deriveYesMint(PROGRAM_ID, address), noMint: deriveNoMint(PROGRAM_ID, address) }
   expect(marketTradeTerms(address, valid, [market])).toEqual(market)
   expect(marketTradeTerms(address, { ...valid, marketId: new BN(38) }, [market])).toBeNull()
@@ -65,4 +65,16 @@ it('does not decode a live-trade account from a different owner', async () => {
   const wrongOwner = { owner: PublicKey.unique(), executable: false, data: Buffer.alloc(1) }
   const connection = { getAccountInfo: async () => wrongOwner } as unknown as Connection
   await expect(readMarketAccount(connection, DEMO_MARKET_PDA)).resolves.toBeNull()
+})
+
+it('keeps three independently created markets and their specific conditions in the catalog', () => {
+  const expected = [
+    ['3dvdFQWxdGscAx2YTFTXDJWcxXPyy62cAqC8P4pCfKXL', /above \$75.*Coinbase/i],
+    ['PWb2FV14mJAF9YnKkmpNHfko19vCAgh8eyqVDi8fodK', /upper bound.*3\.75%/i],
+    ['DU7dWxdYWsy91jXpRRW3sZE2hH2TQV1uXkthRAHXwjjg', /Super Bowl LXI.*overtime/i],
+  ] as const
+  for (const [address, rule] of expected) {
+    expect(TRADABLE_MARKETS.find((market) => market.address.toBase58() === address)?.rule).toMatch(rule)
+  }
+  expect(new Set(TRADABLE_MARKETS.map((market) => market.address.toBase58())).size).toBe(TRADABLE_MARKETS.length)
 })

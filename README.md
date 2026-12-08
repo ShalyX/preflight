@@ -16,7 +16,7 @@ Prediction-market interfaces often show a probability or midpoint without making
 4. Connect a Solana wallet and review the market before signing.
 5. Recompute the devnet quote from the fetched market account, apply a minimum-output bound, submit the pm-AMM swap, and link to the confirmed transaction.
 
-The UI checks each supported market's address, exact name, resolution authority, devnet collateral, market vault and derived outcome mints. Unlisted, expired and resolved accounts cannot sign. Deadline’s stated rule uses the linked GitHub item’s state at close; the displayed authority resolves manually and there is no oracle enforcement.
+The UI checks each supported market's address, exact name, resolution authority, devnet collateral, market vault and derived outcome mints. Unlisted, expired and resolved accounts cannot sign. Each review shows the market’s own stated condition and reference. The displayed authority resolves manually; there is no oracle enforcement.
 
 ## Repository layout
 
@@ -45,7 +45,7 @@ pnpm dev --host 127.0.0.1
 
 Open `http://127.0.0.1:5173`.
 
-Use the [fresh-wallet walkthrough](docs/judge-walkthrough.md) to fund a disposable devnet wallet and trade. The **Market Board** lists verified open markets from [Deadline](https://xshadowxiq.github.io/deadline-markets/markets.json), with prices and close times read directly from Solana. Select a row to trade in Preflight. A `?market=<DEVNET_MARKET_PDA>#markets` link can preselect a supported market, not authorize an unlisted one. Historical test markets are retained in **My Positions** only.
+Use the [fresh-wallet walkthrough](docs/judge-walkthrough.md) to fund a disposable devnet wallet and trade. The **Market Board** lists verified open PREDICT markets, including [Deadline](https://xshadowxiq.github.io/deadline-markets/markets.json) issues and existing crypto, macro, and sports markets. Prices and close times come directly from Solana. Select a row to trade in Preflight. A `?market=<DEVNET_MARKET_PDA>#markets` link can preselect a supported market, not authorize an unlisted one. Historical test markets are retained in **My Positions** only.
 
 ## Validate locally
 

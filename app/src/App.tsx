@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MarketAccount } from '@pm-amm/sdk'
 import { useConnection, useWallet } from '@solana/wallet-adapter-react'
-import { createPmAmmClient, DEADLINE_RULE, isOpenMarket, marketTradeTerms, marketProbability, readMarketAccount, selectedMarketAddress, swapQuote, TRADABLE_MARKETS, USDC_MINT } from './pmAmm'
+import { createPmAmmClient, isOpenMarket, marketTradeTerms, marketProbability, readMarketAccount, selectedMarketAddress, swapQuote, TRADABLE_MARKETS, USDC_MINT } from './pmAmm'
 import type { PublicKey } from '@solana/web3.js'
 import { confirmedReceiptFill, reviewRefresh, type TradeQuote } from './tradeReview'
 import { getPage } from './navigation'
@@ -305,7 +305,7 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
                 <aside className="trade-panel panel-surface live-ticket" aria-labelledby="trade-ticket-title">
                   <div className="panel-label-row"><span className="section-kicker">TRADE TICKET</span><span className="shield-label">● OPEN · DEVNET</span></div>
                   <h2 id="trade-ticket-title" tabIndex={-1}>{displayTitle}</h2>
-                  <p className="trade-source"><a href={terms.sourceUrl} target="_blank" rel="noreferrer">{terms.issue} ↗</a> · Closes {marketClose(liveMarketEndTs)}</p>
+                  <p className="trade-source"><a href={terms.sourceUrl} target="_blank" rel="noreferrer">{terms.label} ↗</a> · Closes {marketClose(liveMarketEndTs)}</p>
                   <div className="choice-toggle">
                     <button type="button" disabled={tradeLocked} aria-pressed={side === 'yes'} className={side === 'yes' ? 'choice active yes' : 'choice'} onClick={() => { resetTxState(); setSide('yes') }}><span>YES</span><strong>{displayedProbability.toFixed(1)}¢</strong></button>
                     <button type="button" disabled={tradeLocked} aria-pressed={side === 'no'} className={side === 'no' ? 'choice active no' : 'choice'} onClick={() => { resetTxState(); setSide('no') }}><span>NO</span><strong>{(100 - displayedProbability).toFixed(1)}¢</strong></button>
@@ -341,10 +341,10 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
           <button type="button" className="close-modal" disabled={tradeLocked} onClick={closeReview} aria-label="Close review">×</button>
           <p className="section-kicker">FINAL CHECK · DEVNET</p><h2 id="review-title">Review your trade</h2>
           <p className="modal-copy">{displayTitle}{reviewed.close ? ` · Closes ${marketClose(reviewed.close, true)}` : ''}</p>
-          <div className="modal-summary"><span>{reviewed.side.toUpperCase()} · {listed?.issue}</span><strong>{amount} mUSDC</strong>
+          <div className="modal-summary"><span>{reviewed.side.toUpperCase()} · {listed?.label}</span><strong>{amount} mUSDC</strong>
             <div className="review-metrics"><small>{reviewed.side.toUpperCase()} headline price <b>{reviewed.headline.toFixed(2)}¢</b></small><small>Est. effective price <b>{(100 * reviewed.quote.amountInMicro / reviewed.quote.output).toFixed(2)}¢</b></small><small>Est. shares <b>{(reviewed.quote.output / 1e6).toFixed(4)}</b></small><small>Est. payout if right <b>{(reviewed.quote.output / 1e6).toFixed(4)} mUSDC</b></small><small>Minimum shares if filled <b>{(reviewed.quote.minOutputMicro / 1e6).toFixed(6)}</b></small><small>Protocol fee <b>2% included</b></small></div>
           </div>
-          <div className="modal-warning"><span>!</span><p>{DEADLINE_RULE} {listed && <a href={listed.sourceUrl} target="_blank" rel="noreferrer">View source ↗</a>}</p></div>
+          {listed && <div className="modal-warning"><span>!</span><p>{listed.rule} <a href={listed.sourceUrl} target="_blank" rel="noreferrer">View reference ↗</a></p></div>}
           {resolutionAuthority && marketAddress && <p className="modal-footnote" style={{ overflowWrap: 'anywhere' }}>Manual resolution; no oracle enforces the stated rule.<br />On-chain authority: <a href={`https://explorer.solana.com/address/${resolutionAuthority}?cluster=devnet`} target="_blank" rel="noreferrer">{resolutionAuthority}</a><br />Market PDA: {marketAddress.toBase58()}</p>}
           {quoteChange && txState !== 'success' && <p className="tx-error" role="status">Quote worsened. No wallet request was sent. The new estimate ({(Math.floor(quoteChange.next) / 1e6).toFixed(6)}) is below your previous minimum ({(quoteChange.previous / 1e6).toFixed(6)}). Review the new minimum above before signing.</p>}
           {txState === 'pending' && <p className="modal-footnote" role="status">{txMessage}</p>}
