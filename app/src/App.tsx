@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MarketAccount } from '@pm-amm/sdk'
 import { useConnection, useWallet } from '@solana/wallet-adapter-react'
+import { useWalletModal } from '@solana/wallet-adapter-react-ui'
 import { createPmAmmClient, isOpenMarket, marketTradeTerms, marketProbability, readMarketAccount, selectedMarketAddress, swapQuote, TRADABLE_MARKETS, USDC_MINT } from './pmAmm'
 import type { PublicKey } from '@solana/web3.js'
 import { confirmedReceiptFill, reviewRefresh, type TradeQuote } from './tradeReview'
@@ -14,7 +15,9 @@ import { boardAllowsTrade, marketClose, useMarketBoard } from './liveMarkets'
 import { PositionsView } from './PositionsView.tsx'
 import { LandingHero } from './LandingHero'
 import { LandingGuide } from './LandingGuide'
+import { ReviewTerms } from './ReviewTerms'
 import './App.css'
+import './Workspace.css'
 
 function ArrowUpRight() {
   return <span aria-hidden="true" className="arrow-icon">↗</span>
@@ -84,6 +87,8 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
   const renderedHash = useRef(route)
   const page = getPage(route, window.location.search)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const reviewTrigger = useRef<HTMLButtonElement>(null)
+  const reviewHeading = useRef<HTMLHeadingElement>(null)
   const [reviewed, setReviewed] = useState<{ quote: TradeQuote; headline: number; side: 'yes' | 'no'; wallet?: string; close: number | null } | null>(null)
   const [quoteChange, setQuoteChange] = useState<{ previous: number; next: number } | null>(null)
   const [fill, setFill] = useState<ReturnType<typeof confirmedReceiptFill>>(null)
@@ -96,6 +101,7 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
   const [txMessage, setTxMessage] = useState('')
   const { connection } = useConnection()
   const { publicKey, connected, signTransaction, signAllTransactions } = useWallet()
+  const { setVisible: setWalletPickerVisible } = useWalletModal()
   const balanceState = useDevnetBalances()
   const activeWallet = useRef<typeof publicKey>(null)
 
@@ -176,6 +182,10 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
     if (page === 'markets' && usablePrice) document.getElementById('trade-ticket-title')?.focus({ preventScroll: !window.matchMedia('(max-width: 900px)').matches })
   }, [page, usablePrice])
 
+  useLayoutEffect(() => {
+    if (reviewOpen) reviewHeading.current?.focus()
+  }, [reviewOpen])
+
   const refreshMarkets = (refreshSelected = !reviewOpen) => {
     board.refresh()
     if (listed && refreshSelected) {
@@ -190,6 +200,10 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
     // Refresh after dismissing a confirmed receipt. The selected-account effect
     // cancels older reads; a detached post-swap read must never re-enable a ticket.
     if (txState === 'success') refreshMarkets(true)
+    window.requestAnimationFrame(() => {
+      if (reviewTrigger.current && !reviewTrigger.current.disabled) reviewTrigger.current.focus()
+      else document.getElementById('board-title')?.focus()
+    })
   }
 
   const resetTxState = () => {
@@ -207,14 +221,23 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
     setReviewOpen(true)
   }
   const matchesWallet = Boolean(reviewed?.wallet && reviewed.wallet === publicKey?.toBase58())
+  const connectFromReview = () => {
+    if (inFlightRef.current) return
+    setReviewOpen(false)
+    setWalletPickerVisible(true)
+  }
   const focusFunding = () => {
     setReviewOpen(false)
-    const button = document.querySelector<HTMLButtonElement>('.wallet-funding-claim')
-    button?.focus()
-    button?.scrollIntoView({ block: 'nearest' })
+    window.requestAnimationFrame(() => {
+      const button = document.querySelector<HTMLButtonElement>('.wallet-funding-claim')
+      button?.focus()
+      button?.scrollIntoView({ block: 'nearest' })
+    })
   }
   const executeTrade = async () => {
     if (inFlightRef.current || knownShortfall || !canSign || !reviewed || reviewed.side !== side || !matchesWallet || !marketAddress || !publicKey || !signTransaction || !signAllTransactions) return
+    // Keep focus inside review before React disables the submit control.
+    reviewHeading.current?.focus({ preventScroll: true })
     lockTrade(true)
     setTxState('pending')
     setTxMessage('Refreshing the devnet market quote…')
@@ -284,8 +307,8 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
   }
 
   return (
-    <div className={page === 'home' ? 'app-shell landing-shell' : 'app-shell'}>
-      <header className="topbar">
+    <div className={page === 'home' ? 'app-shell landing-shell' : 'app-shell workspace-shell'}>
+      <header className="topbar" inert={reviewOpen || undefined}>
         <a className="brand" href="#home" aria-label="Preflight home"><span className="brand-mark"><span /></span><span>preflight</span></a>
         <nav className="main-nav" aria-label="Main navigation">
           <a className={page === 'markets' ? 'nav-link active' : 'nav-link'} href="#markets" aria-current={page === 'markets' ? 'page' : undefined}>Markets</a>
@@ -303,7 +326,7 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
         </div>
       </header>
 
-      <main id="top" className="page-content">
+      <main id="top" className="page-content" inert={reviewOpen || undefined}>
         {page === 'positions' ? <PositionsView /> : page === 'home' ? (
           <>
             <LandingHero />
@@ -318,6 +341,7 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
                   <div className="panel-label-row"><span className="section-kicker">TRADE TICKET</span><span className="shield-label">● OPEN · DEVNET</span></div>
                   <h2 id="trade-ticket-title" tabIndex={-1}>{displayTitle}</h2>
                   <p className="trade-source"><a href={terms.sourceUrl} target="_blank" rel="noreferrer">{terms.label} ↗</a> · Closes {marketClose(liveMarketEndTs)}</p>
+                  <p className="ticket-caption">Market headline prices</p>
                   <div className="choice-toggle">
                     <button type="button" disabled={tradeLocked} aria-pressed={side === 'yes'} className={side === 'yes' ? 'choice active yes' : 'choice'} onClick={() => { resetTxState(); setSide('yes') }}><span>YES</span><strong>{displayedProbability.toFixed(1)}¢</strong></button>
                     <button type="button" disabled={tradeLocked} aria-pressed={side === 'no'} className={side === 'no' ? 'choice active no' : 'choice'} onClick={() => { resetTxState(); setSide('no') }}><span>NO</span><strong>{(100 - displayedProbability).toFixed(1)}¢</strong></button>
@@ -332,7 +356,7 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
                     <div><span>Estimated effective price</span><strong>{previewQuote ? `${(100 * previewQuote.amountInMicro / previewQuote.output).toFixed(2)}¢` : '—'}</strong></div>
                     <div><span>Protocol fee</span><strong>2% included</strong></div>
                   </div>
-                  <button type="button" className="review-button" disabled={!previewQuote || tradeLocked} onClick={openReview}>Review trade <ArrowUpRight /></button>
+                  <button ref={reviewTrigger} type="button" className="review-button" disabled={!previewQuote || tradeLocked} onClick={openReview}>Review trade <ArrowUpRight /></button>
                   <p className="panel-footnote">The market creator resolves the outcome manually.</p>
                 </aside>
               ) : (
@@ -349,23 +373,34 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
       </main>
 
       {reviewOpen && reviewed && <div className="modal-backdrop" role="presentation" onClick={closeReview}>
-        <div className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title" onClick={(event) => event.stopPropagation()}>
+        <div className="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title" aria-describedby="review-context" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => {
+          if (event.key === 'Escape') { event.preventDefault(); closeReview(); return }
+          if (event.key !== 'Tab') return
+          const elements = [...event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), summary')]
+            .filter((element) => element.tagName === 'SUMMARY' || !element.closest('details:not([open])'))
+          const first = elements[0]
+          const last = elements.at(-1)
+          const active = document.activeElement
+          if (!first || !last || !elements.some((element) => element === active) || (event.shiftKey ? active === first : active === last)) {
+            event.preventDefault()
+            const target = event.shiftKey ? last : first
+            target?.focus()
+          }
+        }}>
           <button type="button" className="close-modal" disabled={tradeLocked} onClick={closeReview} aria-label="Close review">×</button>
-          <p className="section-kicker">FINAL CHECK · DEVNET</p><h2 id="review-title">Review your trade</h2>
-          <p className="modal-copy">{displayTitle}{reviewed.close ? ` · Closes ${marketClose(reviewed.close, true)}` : ''}</p>
-          <div className="modal-summary"><span>{reviewed.side.toUpperCase()} · {listed?.label}</span><strong>{amount} mUSDC</strong>
-            <div className="review-metrics"><small>{reviewed.side.toUpperCase()} headline price <b>{reviewed.headline.toFixed(2)}¢</b></small><small>Est. effective price <b>{(100 * reviewed.quote.amountInMicro / reviewed.quote.output).toFixed(2)}¢</b></small><small>Est. shares <b>{(reviewed.quote.output / 1e6).toFixed(4)}</b></small><small>Est. payout if right <b>{(reviewed.quote.output / 1e6).toFixed(4)} mUSDC</b></small><small>Minimum shares if filled <b>{(reviewed.quote.minOutputMicro / 1e6).toFixed(6)}</b></small><small>Protocol fee <b>2% included</b></small></div>
-          </div>
-          {listed && <div className="modal-warning"><span>!</span><p>{listed.rule} <a href={listed.sourceUrl} target="_blank" rel="noreferrer">View reference ↗</a></p></div>}
-          {resolutionAuthority && marketAddress && <p className="modal-footnote" style={{ overflowWrap: 'anywhere' }}>Manual resolution; no oracle enforces the stated rule.<br />On-chain authority: <a href={`https://explorer.solana.com/address/${resolutionAuthority}?cluster=devnet`} target="_blank" rel="noreferrer">{resolutionAuthority}</a><br />Market PDA: {marketAddress.toBase58()}</p>}
+          <p className="section-kicker">FINAL CHECK · DEVNET</p><h2 id="review-title" ref={reviewHeading} tabIndex={-1}>Review your trade</h2>
+          <p id="review-context" className="modal-copy">{displayTitle}</p>
+          <ReviewTerms side={reviewed.side} headline={reviewed.headline} quote={reviewed.quote} close={reviewed.close ? marketClose(reviewed.close, true) : undefined}
+            resolution={listed && resolutionAuthority && marketAddress ? { rule: listed.rule, source: listed.sourceUrl, authority: resolutionAuthority, market: marketAddress.toBase58() } : undefined} />
           {quoteChange && txState !== 'success' && <p className="tx-error" role="status">Quote worsened. No wallet request was sent. The new estimate ({(Math.floor(quoteChange.next) / 1e6).toFixed(6)}) is below your previous minimum ({(quoteChange.previous / 1e6).toFixed(6)}). Review the new minimum above before signing.</p>}
           {txState === 'pending' && <p className="modal-footnote" role="status">{txMessage}</p>}
           {txState === 'success' && <p className="tx-success">{fill ? <>Actual fill: {fill.spent} mUSDC spent · {fill.received} {reviewed.side.toUpperCase()} received.</> : 'Trade confirmed. See the receipt for the actual fill.'}</p>}
           {txState === 'success' && <p className="tx-success">Confirmed: <a href={`https://explorer.solana.com/tx/${txMessage}?cluster=devnet`} target="_blank" rel="noreferrer">view transaction ↗</a></p>}
           {txState === 'error' && <p className="tx-error">{txMessage}</p>}
           {knownShortfall && !tradeLocked && txState !== 'success' && <div className="trade-funding-warning" role="status"><p>{fundingNotice(funding)}</p><button type="button" onClick={focusFunding}>Go to wallet funding ↑</button></div>}
-          <button type="button" className="review-button" disabled={!canSign || knownShortfall || !matchesWallet || tradeLocked || txState === 'success'} onClick={() => void executeTrade()}>{txState === 'pending' ? 'Working…' : txState === 'success' ? 'Trade confirmed' : !marketActive ? 'Market unavailable' : !connected ? 'Connect wallet first' : !matchesWallet ? 'Reopen review for this wallet' : knownShortfall ? 'Insufficient devnet balance' : quoteChange ? 'Accept updated quote and sign' : 'Sign on devnet'} <ArrowUpRight /></button>
-          <p className="modal-footnote">Preflight refreshes the quote before signing. If the estimated fill falls below your minimum, you must review the new quote.</p>
+          {!connected && !tradeLocked && marketActive && txState !== 'success'
+            ? <button type="button" className="review-button" onClick={connectFromReview}>Connect wallet <ArrowUpRight /></button>
+            : <button type="button" className="review-button" disabled={!canSign || knownShortfall || !matchesWallet || tradeLocked || txState === 'success'} onClick={() => void executeTrade()}>{txState === 'pending' ? 'Working…' : txState === 'success' ? 'Trade confirmed' : !marketActive ? 'Market unavailable' : !matchesWallet ? 'Reopen review for this wallet' : knownShortfall ? 'Insufficient devnet balance' : quoteChange ? 'Accept updated quote and sign' : 'Sign on devnet'} <ArrowUpRight /></button>}
         </div>
       </div>}
     </div>

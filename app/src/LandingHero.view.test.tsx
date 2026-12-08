@@ -45,3 +45,11 @@ it('explains the review sequence and ends with a direct path to devnet markets',
   expect(html).toMatch(/href="#markets">Open devnet markets/)
   expect(html).toMatch(/<div hidden="">\s*<div class="wallet-funding">/)
 })
+
+it('distinguishes a disconnected wallet from an empty positions ledger', () => {
+  const html = renderPage('#positions')
+  expect(html).toContain('My positions')
+  expect(html).toContain('Wallet not connected')
+  expect(html).toContain('Connect a devnet wallet')
+  expect(html).not.toContain('No positions in the tracked markets')
+})

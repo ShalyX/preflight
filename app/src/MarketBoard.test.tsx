@@ -21,6 +21,8 @@ describe('Market Board', () => {
     expect(html).toContain(first.address.toBase58())
     expect(html).toContain('aria-pressed="true"')
     expect(html).toContain('54.2¢')
+    expect(html).toContain('1 open market')
+    expect(html).toContain('Headline prices')
     expect(html).not.toContain(second.address.toBase58())
   })
 
