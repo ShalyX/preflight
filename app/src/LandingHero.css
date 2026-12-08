@@ -1,0 +1,101 @@
+.app-shell.landing-shell {
+  color-scheme: light;
+  --surface-page: #f2f0e6;
+  --surface-ticket: #faf8ef;
+  --ink: #181c17;
+  --ink-muted: #50584c;
+  --muted: var(--ink-muted);
+  --action: #244833;
+  --on-action: var(--surface-ticket);
+  --focus: #1b6245;
+  --line: #d0cec0;
+  --annotation: #e3ebdb;
+  --editorial: 'Newsreader', Georgia, serif;
+  --landing-gutter: clamp(24px, 4.45vw, 64px);
+  color: var(--ink);
+  background: var(--surface-page);
+}
+.landing-shell :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.landing-shell .topbar {
+  width: min(1240px, calc(100% - 2 * var(--landing-gutter)));
+  min-height: 84px;
+  height: auto;
+  padding: 0;
+  margin-inline: auto;
+  gap: clamp(24px, 4vw, 64px);
+  position: relative;
+  background: none;
+  backdrop-filter: none;
+}
+.landing-shell .brand { min-height: 44px; font-size: 20px; letter-spacing: -.055em; }
+.landing-shell .brand-mark { width: 17px; height: 17px; border-color: var(--action); margin-inline: 3px; }
+.landing-shell .brand-mark span { width: 6px; height: 6px; background: var(--action); }
+.landing-shell .main-nav { gap: clamp(16px, 3vw, 32px); }
+.landing-shell .nav-link { padding: 0; min-height: 44px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 650; }
+.landing-shell .nav-link:hover, .landing-shell .nav-link[aria-current='location'] { text-decoration: underline; text-underline-offset: 4px; }
+.landing-shell .network-chip { display: block; border: 0; padding: 0; font-size: 13px; white-space: nowrap; }
+.landing-shell .page-content { width: min(1240px, calc(100% - 2 * var(--landing-gutter))); max-width: none; padding: 0 0 24px; }
+
+.landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(32px, 5.1vw, 84px);
+  padding-block: clamp(64px, 7.2vw, 104px) clamp(64px, 7.8vw, 112px);
+}
+.landing-meta { margin: 0; font: 400 .8125rem/1.4 var(--mono); letter-spacing: .035em; }
+.landing-eyebrow { display: flex; align-items: center; gap: 12px; color: var(--action); margin-bottom: 28px; }
+.landing-eyebrow::before { content: ''; width: 24px; height: 1px; background: currentColor; }
+.landing-intro h1 { margin: 0; font: 450 clamp(2.75rem, 4.55vw, 4.375rem)/1.01 var(--editorial); letter-spacing: -.042em; }
+.landing-intro h1 em { display: block; color: var(--action); }
+.landing-summary { max-width: 34ch; margin: 22px 0 28px; color: var(--ink-muted); font-size: 1.075rem; line-height: 1.55; }
+.landing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; }
+.landing-actions a { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; font-size: .92rem; font-weight: 800; border-radius: 4px; }
+.landing-primary { padding: 11px 16px; color: var(--on-action); background: var(--action); text-decoration: none; }
+.landing-primary:hover { background: #163424; }
+.landing-secondary { color: var(--action); text-underline-offset: .28em; text-decoration-color: #7a8e78; }
+.landing-secondary:hover { text-decoration-color: currentColor; }
+
+.example-ticket { margin: 0; padding: clamp(16px, 3vw, 32px); background: var(--surface-ticket); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 24px 45px -34px #18231765; font-variant-numeric: tabular-nums; }
+.example-ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: clamp(14px, 2.5vw, 24px); border-bottom: 1px solid var(--line); }
+.example-ticket-head .landing-meta { color: var(--ink-muted); }
+.example-folio { text-align: right; }
+.example-ticket h2 { margin: 4px 0 0; font: 450 clamp(1.75rem, 3.05vw, 2.6rem)/1.05 var(--editorial); letter-spacing: -.03em; }
+.example-prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: clamp(14px, 2.4vw, 23px) 0; }
+.example-rate { padding: clamp(10px, 2vw, 18px); }
+.example-rate:first-child { padding-inline-start: 0; }
+.example-estimate { background: var(--annotation); color: var(--action); border-top: 1px solid #92a58c; border-radius: 4px; }
+.example-rate dt { min-height: 2.7em; display: flex; align-items: end; font-size: .875rem; font-weight: 800; line-height: 1.35; }
+.example-rate dd { margin: 0; }
+.example-price { font: 400 clamp(2.25rem, 4.55vw, 4.15rem)/1.12 var(--mono); letter-spacing: -.095em; white-space: nowrap; }
+.example-price .approx { font-size: .55em; }
+.example-unit { color: var(--ink-muted); font-size: .8125rem; }
+.example-order { margin: 0; border-top: 1px solid var(--line); padding: 12px 0 14px; }
+.example-order div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-block: 4px; }
+.example-order dt { color: var(--ink-muted); font-size: .875rem; }
+.example-order dd { margin: 0; font: 400 .875rem/1.4 var(--mono); text-align: end; }
+.example-caption { border-top: 1px dashed #a1a390; padding-top: 14px; display: grid; gap: 4px; color: var(--ink-muted); font-size: .875rem; line-height: 1.55; }
+.example-caption .landing-meta { color: var(--action); }
+
+.landing-shell .footer { border-top: 1px solid var(--line); color: var(--ink-muted); padding-top: 20px; font-size: .75rem; line-height: 1.5; }
+
+@media (max-width: 63.99rem) {
+  .landing-hero { grid-template-columns: 1fr; max-width: 39rem; margin-inline: auto; padding-block: 60px; }
+  .landing-intro h1 { font-size: clamp(2.25rem, 10.9vw, 4.75rem); }
+  .example-ticket { padding: clamp(16px, 4.8vw, 32px); }
+  .example-price { font-size: clamp(2.25rem, 8vw, 4.15rem); }
+}
+@media (max-width: 620px) {
+  .landing-shell .topbar { min-height: 0; padding-top: 8px; gap: 0; }
+  .landing-shell .main-nav { height: auto; }
+  .landing-shell .network-chip { font-size: 12px; }
+  .landing-hero { gap: 28px; padding-block: 38px 48px; }
+  .landing-eyebrow { margin-bottom: 18px; }
+  .landing-summary { margin-block: 15px 17px; }
+  .landing-actions { column-gap: 16px; }
+}
+@media (max-width: 350px) {
+  .example-prices { grid-template-columns: 1fr; gap: 12px; }
+  .example-rate dt { min-height: 0; }
+  .example-rate:first-child { padding-left: 10px; border: 1px solid var(--line); border-radius: 4px; }
+}

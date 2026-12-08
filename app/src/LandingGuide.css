@@ -1,0 +1,21 @@
+.landing-guide { border-top: 1px solid var(--line); padding-top: clamp(36px, 5.5vw, 76px); }
+.guide-heading { display: grid; gap: 12px; margin-bottom: 32px; }
+.guide-heading .landing-meta, .guide-index { color: var(--action); }
+.guide-heading h2, .guide-end h3 { width: fit-content; margin: 0; font: 450 clamp(2rem, 3vw, 2.75rem)/1.08 var(--editorial); letter-spacing: -.035em; text-wrap: balance; }
+.guide-steps { padding: 0; margin: 0; list-style: none; border-block: 1px solid var(--line); }
+.guide-step { display: grid; grid-template-columns: 2rem minmax(9rem, 1fr) minmax(0, 1.55fr) minmax(7.25rem, .65fr); gap: clamp(12px, 3vw, 44px); align-items: baseline; padding-block: 24px; }
+.guide-step + .guide-step { border-top: 1px solid var(--line); }
+.guide-step h3 { margin: 0; font: 450 clamp(1.4rem, 2.1vw, 1.75rem)/1.12 var(--editorial); letter-spacing: -.025em; }
+.guide-step p { max-width: 50ch; margin: 0; color: var(--ink-muted); font-size: 1rem; line-height: 1.6; }
+.guide-location { color: var(--ink-muted); justify-self: end; text-align: end; }
+.guide-end { margin-block: clamp(32px, 5vw, 64px) 24px; padding: clamp(20px, 4vw, 52px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; background: var(--action); color: var(--on-action); border-radius: 8px; }
+.guide-end .landing-meta { margin-top: 10px; color: var(--annotation); }
+.guide-action { display: inline-flex; align-items: center; min-height: 48px; gap: 12px; padding: 11px 16px; background: var(--surface-ticket); border-radius: 4px; color: var(--action); font-size: .92rem; font-weight: 800; text-decoration: none; }
+.guide-action:hover { background: var(--annotation); }
+.landing-shell .guide-action:focus-visible { outline-color: var(--surface-ticket); }
+
+@media (max-width: 46rem) {
+  .guide-step { grid-template-columns: 1.6rem minmax(0, 1fr); gap: 8px 12px; padding-block: 20px; }
+  .guide-step p, .guide-location { grid-column: 2; }
+  .guide-location { justify-self: start; text-align: start; }
+}

@@ -12,10 +12,17 @@ import { assertSwapSolBudget } from './swapSolBudget'
 import { MarketBoard } from './MarketBoard'
 import { boardAllowsTrade, marketClose, useMarketBoard } from './liveMarkets'
 import { PositionsView } from './PositionsView.tsx'
+import { LandingHero } from './LandingHero'
+import { LandingGuide } from './LandingGuide'
 import './App.css'
 
 function ArrowUpRight() {
   return <span aria-hidden="true" className="arrow-icon">↗</span>
+}
+
+function focusLandingGuide() {
+  document.getElementById('landing-guide-title')?.focus({ preventScroll: true })
+  document.getElementById('how-it-works')?.scrollIntoView({ block: 'start' })
 }
 
 function App() {
@@ -137,7 +144,7 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
   }, [inFlightRef])
 
   useEffect(() => {
-    if (route === '#how-it-works') document.getElementById('how-it-works')?.scrollIntoView({ block: 'start' })
+    if (route === '#how-it-works') focusLandingGuide()
     else window.scrollTo(0, 0)
   }, [route])
 
@@ -277,25 +284,30 @@ function MarketWorkspace({ marketAddress, hasMarketQuery, board, selectMarket, t
   }
 
   return (
-    <div className="app-shell">
+    <div className={page === 'home' ? 'app-shell landing-shell' : 'app-shell'}>
       <header className="topbar">
         <a className="brand" href="#home" aria-label="Preflight home"><span className="brand-mark"><span /></span><span>preflight</span></a>
         <nav className="main-nav" aria-label="Main navigation">
           <a className={page === 'markets' ? 'nav-link active' : 'nav-link'} href="#markets" aria-current={page === 'markets' ? 'page' : undefined}>Markets</a>
           <a className={page === 'positions' ? 'nav-link active' : 'nav-link'} href="#positions" aria-current={page === 'positions' ? 'page' : undefined}>My positions</a>
-          <a className="nav-link" href="#how-it-works">How it works</a>
+          <a className="nav-link" href="#how-it-works" aria-current={route === '#how-it-works' ? 'location' : undefined} onClick={(event) => {
+            if (route !== '#how-it-works' || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+            event.preventDefault()
+            focusLandingGuide()
+          }}>How it works</a>
         </nav>
-        <div className="topbar-actions"><span className="network-chip">Solana devnet</span><WalletFunding disabled={tradeLocked} balanceState={balanceState} /></div>
+        <div className="topbar-actions">
+          <span className="network-chip">Solana devnet</span>
+          {/* Preserve in-flight faucet verification when the landing hides the controls. */}
+          <div hidden={page === 'home'}><WalletFunding disabled={tradeLocked} balanceState={balanceState} /></div>
+        </div>
       </header>
 
       <main id="top" className="page-content">
         {page === 'positions' ? <PositionsView /> : page === 'home' ? (
           <>
-        <section className="intro-row">
-          <div><p className="kicker"><span className="live-line" />TRADE CLARITY · DEVNET PREVIEW</p><h1>Know the trade<br /><em>before</em> you sign.</h1><p className="intro-copy">Preflight turns prediction-market uncertainty into a clear decision: indicative price, estimated payout, resolution rule, and risk — in one view.</p><div className="hero-actions"><a className="hero-primary" href="#markets">Explore markets <ArrowUpRight /></a><a className="hero-secondary" href="https://github.com/ShalyX/preflight/releases/tag/hackathon-demo" target="_blank" rel="noreferrer">Watch the demo <ArrowUpRight /></a></div></div>
-          <div className="intro-proof"><div className="proof-line"><span>01</span><strong>Fee-aware estimates</strong><small>Preview math includes the protocol fee</small></div><div className="proof-line"><span>02</span><strong>Clear resolution</strong><small>Know what decides the outcome</small></div><div className="proof-line"><span>03</span><strong>Solana native</strong><small>Fast, low-cost settlement</small></div></div>
-        </section>
-            <section className="confidence-strip" id="how-it-works"><div className="strip-number">01</div><div><p className="section-kicker">THE PRE-FLIGHT CHECK</p><h2>Three questions before every signature.</h2></div><div className="check-item"><span>01</span><strong>What will I pay?</strong><small>Estimated effective price, with fees included.</small></div><div className="check-item"><span>02</span><strong>What can I receive?</strong><small>Estimated shares, minimum output, and conditional payout.</small></div><div className="check-item"><span>03</span><strong>How does it resolve?</strong><small>Stated rule, resolution authority, and close time.</small></div></section>
+            <LandingHero />
+            <LandingGuide />
           </>
         ) : (
           <>
